@@ -1,0 +1,29 @@
+package com.movie.system.exception;
+
+import com.movie.system.common.Result;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+// 这是一个全局的异常拦截器，Controller 抛出的任何异常都会经过这里，返回值自动转 JSON
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+    // 处理参数校验失败（@Valid 触发的）
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public Result<Void> handleValidation(MethodArgumentNotValidException e) {
+        // 从异常里提取出具体的错误消息
+        String message = e.getBindingResult().getFieldErrors().stream()
+                .map(field -> field.getDefaultMessage())
+                .reduce((a, b) -> a + "; " + b)
+                .orElse("参数校验失败");
+        // 拿到校验结果 -> 获取错误信息 -> 拼接错误信息
+        return Result.badRequest(message);
+    }
+
+    // 兜底：处理其他所有未捕获的异常
+    @ExceptionHandler(Exception.class)
+    public Result<Void> handleException(Exception e) {
+        return Result.serverError("服务器内部错误");
+    }
+}
