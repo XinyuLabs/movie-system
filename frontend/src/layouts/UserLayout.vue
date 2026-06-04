@@ -25,7 +25,7 @@
 					</el-dropdown>
 				</template>
 				<template v-else>
-					<router-link class = "login-link"to="/login">登录</router-link>
+					<router-link class="login-link" to="/login">登录</router-link>
 					<router-link to="/register" class="register-btn">注册</router-link>
 				</template>
 			</div>

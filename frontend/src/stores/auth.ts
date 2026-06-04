@@ -1,12 +1,13 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { getToken, setToken, removeToken, getUser, setUser, removeUser } from '@/utils/token'
+import type { UserInfo } from '@/api/auth'
 
 export const useAuthStore = defineStore('auth', () => {
   const token = ref<string | null>(getToken())
-  const user = ref<any>(getUser())
+  const user = ref<UserInfo | null>(getUser())
 
-  function login(newToken: string, userInfo: any) {
+  function login(newToken: string, userInfo: UserInfo) {
     token.value = newToken
     user.value = userInfo
     setToken(newToken)
