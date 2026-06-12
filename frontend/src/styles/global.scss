@@ -1,3 +1,38 @@
+/* ─── CSS 变量主题系统 ──────────────── */
+:root {
+  // 品牌蓝色
+  --blue: #409eff;
+  --blue-light: #66b1ff;
+  --blue-dark: #3a8ee6;
+
+	// 背景
+	--bg-body: #f5f7fa;
+	--bg-card: #ffffff;
+	--bg-header: #ffffff;
+	--bg-sidebar: #304156;
+
+  // 文字
+  --text-primary: #303133;
+  --text-regular: #606266;
+  --text-secondary: #909399;
+  --text-placeholder: #c0c4cc;
+
+  // 边框 & 圆角
+  --border-color: #e4e7ed;
+  --border-radius: 8px;
+  --border-radius-sm: 4px;
+
+	// 渐变
+	--gradient-auth: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+
+	// 评分 (金色)
+	--yellow: #f7b731;
+
+  // 阴影
+  --shadow-card: 0 2px 12px rgba(0, 0, 0, 0.06);
+  --shadow-hover: 0 4px 20px rgba(0, 0, 0, 0.12);
+}
+
 /* ─── 全局重置与通用样式 ─────────────── */
 * {
   margin: 0;
@@ -32,7 +67,7 @@ a {
   }
 
   p {
-    color: #999;
+    color: var(--text-secondary);
     font-size: 14px;
   }
 }

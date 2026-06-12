@@ -6,9 +6,9 @@
         <el-menu
           :router="true"
           :default-active="route.path"
-          background-color="#304156"
+          background-color="var(--bg-sidebar)"
           text-color="#bfcbd9"
-          active-text-color="#409eff"
+          active-text-color="var(--blue)"
         >
           <el-menu-item index="/admin/dashboard">
             <el-icon><DataAnalysis /></el-icon>
@@ -70,15 +70,15 @@ function handleLogout() {
 
 <style scoped>
 .admin-layout { height: 100vh; }
-.admin-sidebar { background: #304156; overflow-y: auto; }
+.admin-sidebar { background: var(--bg-sidebar); overflow-y: auto; }
 .sidebar-logo {
   height: 60px; display: flex; align-items: center; justify-content: center;
   color: #fff; font-size: 16px; font-weight: 600;
 }
 .admin-header {
-  background: #fff; border-bottom: 1px solid #eee;
+  background: var(--bg-header); border-bottom: 1px solid var(--border-color);
   display: flex; align-items: center; justify-content: space-between;
 }
 .header-title { font-size: 16px; font-weight: 500; }
-.admin-main { background: #f0f2f5; }
+.admin-main { background: var(--bg-body); }
 </style>

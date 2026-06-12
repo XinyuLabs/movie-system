@@ -2,9 +2,10 @@
 	<el-container class="user-layout">
 		<el-header class="user-header">
 			<div class="header-left">
-				<p class="logo">🎬 Movie Ticket</p>
-				<router-link class="home-link" to="/">首页</router-link>
-				<el-input class="search-input" placeholder="搜索电影"></el-input>
+				<router-link class="brand-link" to="/">
+					<p v-if="isHome" class="logo">🎬 Movie Ticket</p>
+					<span v-else class="back-btn">← 返回首页</span>
+				</router-link>
 			</div>
 			<div class="header-right">
 				<template v-if="authStore.isLoggedIn()">
@@ -37,11 +38,15 @@
 </template>
 
 <script setup lang="ts">
-import { useRouter } from "vue-router";
+import { computed } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
 
+const route = useRoute();
 const router = useRouter();
 const authStore = useAuthStore();
+
+const isHome = computed(() => route.path === "/");
 
 function handleLogout() {
 	authStore.logout();
@@ -59,8 +64,8 @@ function handleLogout() {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	background: #fff;
-	border-bottom: 1px solid #eee;
+	background: var(--bg-header);
+	border-bottom: 1px solid var(--border-color);
 	position: sticky;
 	top: 0;
 	z-index: 100;
@@ -68,24 +73,24 @@ function handleLogout() {
 .logo {
 	font-size: 20px;
 	font-weight: 700;
-	color: #409eff;
+	color: var(--blue);
 	white-space: nowrap;
 }
 .header-left {
 	display: flex;
 }
-.home-link {
-	color: #333;
-	font-size: 20px;
-	margin-left: 40px;
+.brand-link {
+	text-decoration: none;
 }
-.home-link:hover {
-	color: #409eff;
+.back-btn {
+	color: var(--blue);
+	font-size: 16px;
+	font-weight: 500;
+	cursor: pointer;
+	white-space: nowrap;
 }
-.search-input {
-	width: 300px;
-	height: 30px;
-	margin-left: 40px;
+.back-btn:hover {
+	color: var(--blue-light);
 }
 .header-right {
 	display: flex;
@@ -93,25 +98,25 @@ function handleLogout() {
 	gap: 16px;
 }
 .login-link {
-	color: #666;
+	color: var(--text-regular);
 	font-size: 14px;
 }
 .login-link:hover {
-	color: #409eff;
+	color: var(--blue);
 }
 .register-btn {
-	background: #409eff;
+	background: var(--blue);
 	color: #fff !important;
 	padding: 6px 16px;
-	border-radius: 4px;
+	border-radius: var(--border-radius-sm);
 	font-size: 14px;
 }
 .register-btn:hover {
-	background: #66b1ff;
+	background: var(--blue-light);
 }
 .user-name {
 	cursor: pointer;
-	color: #333;
+	color: var(--text-primary);
 	font-size: 20px;
 }
 .user-main {

@@ -95,7 +95,7 @@ const handleLogin = async () => {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+	background: var(--gradient-auth);
 }
 .login-card {
 	width: 400px;
@@ -108,9 +108,9 @@ const handleLogin = async () => {
 .login-footer {
 	text-align: center;
 	font-size: 14px;
-	color: #999;
+	color: var(--text-secondary);
 }
 .login-footer a {
-	color: #409eff;
+	color: var(--blue);
 }
 </style>

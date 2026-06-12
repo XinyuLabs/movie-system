@@ -97,7 +97,7 @@ const handleRegister = async () => {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+	background: var(--gradient-auth);
 }
 .register-card {
 	width: 400px;
@@ -110,9 +110,9 @@ const handleRegister = async () => {
 .register-footer {
 	text-align: center;
 	font-size: 14px;
-	color: #999;
+	color: var(--text-secondary);
 }
 .register-footer a {
-	color: #409eff;
+	color: var(--blue);
 }
 </style>
