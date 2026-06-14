@@ -107,7 +107,7 @@ function handleLogout() {
 }
 .register-btn {
 	background: var(--blue);
-	color: #fff !important;
+	color: var(--white) !important;
 	padding: 6px 16px;
 	border-radius: var(--border-radius-sm);
 	font-size: 14px;

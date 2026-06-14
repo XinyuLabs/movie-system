@@ -72,7 +72,7 @@ function formatList(jsonStr: string): string {
   content: '';
   position: absolute;
   inset: 0;
-  background: rgba(0, 0, 0, 0.55);
+  background: rgba(var(--black-rgb), 0.55);
 }
 
 .banner-content {
@@ -89,12 +89,12 @@ function formatList(jsonStr: string): string {
   height: 300px;
   width: auto;
   border-radius: var(--border-radius-sm);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 8px 24px rgba(var(--black-rgb), 0.4);
   flex-shrink: 0;
 }
 
 .banner-info {
-  color: #fff;
+  color: var(--white);
   flex: 1;
   min-width: 0;
 }

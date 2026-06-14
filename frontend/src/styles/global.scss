@@ -2,6 +2,7 @@
 :root {
   // 品牌蓝色
   --blue: #409eff;
+  --blue-rgb: 64, 158, 255;
   --blue-light: #66b1ff;
   --blue-dark: #3a8ee6;
 
@@ -25,8 +26,15 @@
 	// 渐变
 	--gradient-auth: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
 
-	// 评分 (金色)
-	--yellow: #f7b731;
+  // 评分 (金色)
+  --yellow: #f7b731;
+  --yellow-rgb: 247, 183, 49;
+
+  // 黑 (用于 rgba 透明度叠加)
+  --black-rgb: 0, 0, 0;
+
+  // 白
+  --white: #ffffff;
 
   // 阴影
   --shadow-card: 0 2px 12px rgba(0, 0, 0, 0.06);

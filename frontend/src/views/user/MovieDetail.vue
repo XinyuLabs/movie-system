@@ -22,7 +22,13 @@
           <p><span class="meta-label">片长：</span>{{ movie.runtime }}</p>
           <p><span class="meta-label">上映：</span>{{ movie.releaseDate }}</p>
         </div>
-        <el-button type="primary" size="large" class="buy-btn">🎫 选座购票</el-button>
+        <el-button
+          type="primary"
+          size="large"
+          class="buy-btn"
+          :disabled="movie.status !== 'SHOWING'"
+          :title="movie.status !== 'SHOWING' ? '该影片暂未上映' : ''"
+        >🎫 选座购票</el-button>
       </div>
     </div>
 

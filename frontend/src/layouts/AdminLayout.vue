@@ -73,7 +73,7 @@ function handleLogout() {
 .admin-sidebar { background: var(--bg-sidebar); overflow-y: auto; }
 .sidebar-logo {
   height: 60px; display: flex; align-items: center; justify-content: center;
-  color: #fff; font-size: 16px; font-weight: 600;
+  color: var(--white); font-size: 16px; font-weight: 600;
 }
 .admin-header {
   background: var(--bg-header); border-bottom: 1px solid var(--border-color);
