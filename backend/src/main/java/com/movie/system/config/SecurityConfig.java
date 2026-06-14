@@ -37,6 +37,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/**").permitAll() // 允许所有用户访问注册和登录接口
                         .requestMatchers(HttpMethod.GET, "/api/movies", "/api/movies/top").permitAll() // 电影列表和Top5公开
                         .requestMatchers("/posters/**").permitAll() // 海报静态资源公开
+                        .requestMatchers("/api/admin/**").hasRole("ADMIN") // 管理员接口需要ADMIN角色
                         .anyRequest().authenticated() // 其他请求都需要认证
                 )
                 .exceptionHandling(ex -> ex.authenticationEntryPoint(jwtAuthenticationEntryPoint))

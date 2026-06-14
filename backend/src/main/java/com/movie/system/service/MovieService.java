@@ -9,7 +9,6 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import com.movie.system.entity.Movie;
-
 import java.util.List;
 
 @Service
@@ -40,7 +39,7 @@ public class MovieService {
         return new PageResult<MovieDTO>(dtoList, moviePage.getTotalElements(), page, pageSize);
     }
 
-    public MovieDTO getMovieById(long id) {
+    public MovieDTO getById(long id) {
         return movieRepository.findById(id).map(Movie::toDTO).orElse(null);
     }
 

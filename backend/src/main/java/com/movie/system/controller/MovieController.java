@@ -40,7 +40,7 @@ public class MovieController {
     // GET /api/movies/{id}
     @GetMapping("/{id}")
     public Result<MovieDTO> getMovieById(@PathVariable Long id) {
-        MovieDTO movie = movieService.getMovieById(id);
+        MovieDTO movie = movieService.getById(id);
         if (movie == null) {
             return Result.badRequest("电影不存在");
         }
