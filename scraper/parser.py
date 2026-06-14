@@ -5,6 +5,7 @@
 """
 from bs4 import BeautifulSoup
 from typing import Any
+import re
 
 
 # ==================== 类型定义 ====================
@@ -37,7 +38,7 @@ def _clean_text(text: str | None) -> str:
     """清理文本：去空白、去多余空格"""
     if not text:
         return ''
-    return ' '.join(text.strip().split())
+    return ' '.join(text.strip().split()) # 先去掉首尾空格然后划分字符串再拼接，保证每块之间只有一个空格
 
 
 def _safe_float(value: str | None, default: float = 0.0) -> float:
@@ -118,7 +119,6 @@ def parse_detail_page(html: str, detail_url: str = '') -> MovieDict:
     year: str = year_elem.text.strip().strip('()') if year_elem else ''
 
     # ---------- ID ----------
-    import re
     douban_id: str = ''
     if detail_url:
         match = re.search(r'/subject/(\d+)', detail_url)

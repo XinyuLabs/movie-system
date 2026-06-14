@@ -1,12 +1,12 @@
 """爬虫入口：编排 Playwright 爬取全流程
 
 启动流程:
-  1. 初始化浏览器
-  2. 遍历 10 页 Top250 列表
-  3. 对每部电影打开详情页，解析数据
-  4. 下载海报
-  5. 保存 JSON
-  6. 打印统计报告
+    1. 初始化浏览器
+    2. 遍历 10 页 Top250 列表
+    3. 对每部电影打开详情页，解析数据
+    4. 下载海报
+    5. 保存 JSON
+    6. 打印统计报告
 
 用法:
     python scraper/main.py
@@ -19,6 +19,7 @@ import time
 import os
 import sys
 from typing import Any
+import re
 
 from config import (
     BASE_URL,
@@ -123,7 +124,6 @@ def crawl_all_pages() -> list[dict[str, Any]]:
             # ========== 2. 遍历本页的每部电影 ==========
             for i, url in enumerate(movie_urls):
                 # 断点续爬：检查是否已爬
-                import re
                 id_match = re.search(r'/subject/(\d+)', url)
                 douban_id = id_match.group(1) if id_match else ''
 

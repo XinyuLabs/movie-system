@@ -10,6 +10,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.http.HttpMethod;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import com.movie.system.exception.JwtAuthenticationEntryPoint;
 import com.movie.system.security.JwtAuthFilter;
@@ -34,6 +35,7 @@ public class SecurityConfig {
                 // 使用无状态会话管理，即每次请求都需要重新认证
                 .authorizeHttpRequests(auth -> auth // 配置请求的权限
                         .requestMatchers("/api/auth/**").permitAll() // 允许所有用户访问注册和登录接口
+                        .requestMatchers(HttpMethod.GET, "/api/movies", "/api/movies/top").permitAll() // 电影列表和Top5公开
                         .anyRequest().authenticated() // 其他请求都需要认证
                 )
                 .exceptionHandling(ex -> ex.authenticationEntryPoint(jwtAuthenticationEntryPoint))

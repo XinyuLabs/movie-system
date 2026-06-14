@@ -113,13 +113,13 @@ def fetch_page(page: Page, url: str) -> str | None:
     """用浏览器打开页面，返回渲染完成的 HTML
 
     Playwright 的真实浏览器会自动处理：
-      1. 豆瓣的 PoW (Proof-of-Work) JavaScript 挑战
-      2. 重定向（如果有）
-      3. 动态内容加载
+        1. 豆瓣的 PoW (Proof-of-Work) JavaScript 挑战
+        2. 重定向（如果有）
+        3. 动态内容加载
 
     核心策略：
-      - 列表页（/top250）：无 PoW，load 事件后即可取内容
-      - 详情页（/subject/***）：有 PoW 挑战，goto 返回后页面可能
+        - 列表页（/top250）：无 PoW，load 事件后即可取内容
+        - 详情页（/subject/***）：有 PoW 挑战，goto 返回后页面可能
         立刻重定向到挑战页，再重定向回来。所以不依赖状态码，
         而是统一等待 #wrapper 元素（豆瓣真实页面容器）出现。
 
@@ -138,7 +138,7 @@ def fetch_page(page: Page, url: str) -> str | None:
     try:
         # 发起导航，用 domcontentloaded 快速拿到控制权
         response = page.goto(url, wait_until='domcontentloaded',
-                             timeout=PAGE_LOAD_TIMEOUT)
+                                timeout=PAGE_LOAD_TIMEOUT)
 
         if response is None:
             print(f'  [X] 无响应: {url}')

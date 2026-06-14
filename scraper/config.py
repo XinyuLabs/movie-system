@@ -29,7 +29,7 @@ SLOW_MO: int = 50
 
 
 # ==================== 爬取行为 ====================
-MAX_PAGES: int = 10
+MAX_PAGES: int = 1
 """最大翻页数（250 部 / 25 每页 = 10）"""
 
 ITEMS_PER_PAGE: int = 25
