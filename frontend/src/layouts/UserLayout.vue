@@ -15,7 +15,7 @@
 						}}</span>
 						<template #dropdown>
 							<el-dropdown-menu>
-								<el-dropdown-item @click="router.push('/profile')"
+								<el-dropdown-item v-if="!isProfile" @click="router.push('/profile')"
 									>个人中心</el-dropdown-item
 								>
 								<el-dropdown-item @click="handleLogout"
@@ -47,6 +47,7 @@ const router = useRouter();
 const authStore = useAuthStore();
 
 const isHome = computed(() => route.path === "/");
+const isProfile = computed(() => route.path === "/profile");
 
 function handleLogout() {
 	authStore.logout();
