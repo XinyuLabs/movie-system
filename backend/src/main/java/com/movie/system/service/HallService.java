@@ -8,6 +8,7 @@ import com.movie.system.dto.response.HallDTO;
 import com.movie.system.entity.Hall;
 
 import java.util.List;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -21,7 +22,8 @@ public class HallService {
                 .toList();
     }
 
-    public HallDTO getById(long id) {
+    public HallDTO getById(Long id) {
+        Objects.requireNonNull(id, "影厅ID不能为空");
         return hallRepository.findById(id).map(Hall::toDTO).orElse(null);
     }
 
@@ -36,7 +38,8 @@ public class HallService {
         return hall.toDTO();
     }
 
-    public HallDTO update(long id, HallRequest request) {
+    public HallDTO update(Long id, HallRequest request) {
+        Objects.requireNonNull(id, "影厅ID不能为空");
         Hall hall = hallRepository.findById(id).orElse(null);
         if (hall == null)
             return null;
@@ -50,7 +53,8 @@ public class HallService {
         return hall.toDTO();
     }
 
-    public boolean delete(long id) {
+    public boolean delete(Long id) {
+        Objects.requireNonNull(id, "影厅ID不能为空");
         if (!hallRepository.existsById(id))
             return false;
         hallRepository.deleteById(id);

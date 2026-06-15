@@ -45,6 +45,16 @@ public class JwtUtil {
         return token;
     }
 
+    public Long getUserIdFromToken(String token) {
+        String subject = Jwts.parser()
+                .verifyWith(getSigningKey())
+                .build()
+                .parseSignedClaims(token)
+                .getPayload()
+                .getSubject();
+        return Long.parseLong(subject);
+    }
+
     public String getUsernameFromToken(String token) {
         Claims claims = Jwts.parser() // 设置解析器
                 .verifyWith(getSigningKey()) // 使用密钥验证

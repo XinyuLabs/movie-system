@@ -28,10 +28,12 @@
 ```
 
 ### 产出
-- [ ] 后端启动无报错
-- [ ] 前端启动无报错
-- [ ] API 代理调通
-- [ ] SQLite 数据库文件生成
+- [x] 后端启动无报错
+- [x] 前端启动无报错
+- [x] API 代理调通
+- [x] SQLite 数据库文件生成
+
+> **状态：✅ 已完成**
 
 ---
 
@@ -88,6 +90,8 @@ Order ────1:N──> OrderItem ──N:1── ShowSeat
 - JpaRepository 基本用法
 - LocalDateTime 日期类型处理
 
+> **状态：✅ 已完成（User, Movie, Hall, Showtime 实体；Seat, ShowSeat, Order, OrderItem, Review 待后续按需创建）**
+
 ---
 
 ## 模块 3 — 用户认证 (JWT)
@@ -132,6 +136,8 @@ GET  /api/auth/me        → (Header: Authorization) → user info
 - 前端路由守卫 beforeResolve
 - Axios 拦截器注入 Token
 
+> **状态：✅ 已完成（JWT 登录/注册、Spring Security 配置、路由守卫、Axios 拦截器）**
+
 ---
 
 ## 模块 4 — 电影浏览与搜索
@@ -169,6 +175,8 @@ GET /api/categories   → 分类列表
 - 图片懒加载
 - 搜索防抖
 
+> **状态：✅ 已完成（电影列表/详情/搜索 API、Home.vue 首页、MovieDetail.vue 详情页、豆瓣数据导入）**
+
 ---
 
 ## 模块 5 — 管理员：电影管理 CRUD
@@ -202,6 +210,8 @@ POST   /api/admin/upload   → 上传海报图片
 - 文件上传组件 (el-upload)
 - @PreAuthorize("hasRole('ADMIN')") 权限控制
 - MultipartFile 处理
+
+> **状态：✅ 已完成（MovieManage.vue 电影 CRUD、海报上传）**
 
 ---
 
@@ -246,6 +256,14 @@ POST   /api/admin/upload   → 上传海报图片
 - 排片时间冲突检测 SQL
 - 级联创建（创建影厅时批量生成座位）
 - 前端座位布局可视化编辑（点选行列快速生成）
+
+> **状态：✅ 已完成（Hall + Showtime 完整 CRUD，前端 el-table/el-dialog/el-select/el-date-picker/el-time-picker）**
+>
+> **实际实现 vs 计划差异**：
+> - 管理端路径 `/api/admin/halls` 和 `/api/admin/showtimes`（而非 `AdminHallController`）
+> - 不设 JPA 外键关联，手动 Service 层 `attachNames` 填充 movieTitle/hallName
+> - E2E 测试通过 JS evaluate 操作 Vue 组件，绕过 Element Plus 面板交互
+> - `seatMap` JSON 预留，当前阶段允许 null，使用 rows/cols 数字生成规格化座位网格
 
 ---
 
@@ -509,26 +527,27 @@ GET  /api/users/history    → 观影历史（已完成的订单）
 ## 执行顺序依赖图
 
 ```
-模块1 (脚手架) ──→ 模块2 (实体) ──→ 模块3 (认证)
+模块1 (脚手架) ──→ 模块2 (实体) ──→ 模块3 (认证)          ←── ✅ 已完成
                                       │
                                       ├──→ 模块4 (电影浏览) ──→ 模块5 (电影管理)
-                                      │
-                                      ├──→ 模块6 (影厅排片)
+                                      │                              ←── ✅ 已完成
+                                      ├──→ 模块6 (影厅排片)          ←── ✅ 已完成
                                       │         │
                                       │         └──→ 模块7 (选座) ──→ 模块8 (订单)
-                                      │
+                                      │               ⬆ 下一步
                                       ├──→ 模块9 (评论)
                                       │
                                       ├──→ 模块11 (个人中心)
                                       │
                                       └──→ 模块10 (数据大屏) ←── 依赖模块8的订单数据
-                                                      
+                                                       
 模块12 (收尾) ←── 独立，最后做
 ```
 
 **推荐路线**（逐步推进，每个模块都有产出感）：
 ```
-1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9 → 11 → 10 → 12
+✅1 → ✅2 → ✅3 → ✅4 → ✅5 → ✅6 → 7 → 8 → 9 → 11 → 10 → 12
+                                      ⬆ 下一个
 ```
 
 ---

@@ -46,3 +46,6 @@ scraper/output/
 .omo/evidence/*.jpg
 .omo/tmp/
 .omo/run-continuation/
+
+# ─── CodeGraph ────────────────────────────
+.codegraph/

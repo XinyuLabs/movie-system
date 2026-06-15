@@ -25,6 +25,12 @@ public class GlobalExceptionHandler {
         return Result.badRequest(message);
     }
 
+    // 处理业务逻辑错误（参数不合法、座位冲突等）
+    @ExceptionHandler(IllegalArgumentException.class)
+    public Result<Void> handleIllegalArgument(IllegalArgumentException e) {
+        return Result.badRequest(e.getMessage());
+    }
+
     // 兜底：处理其他所有未捕获的异常
     @ExceptionHandler(Exception.class)
     public Result<Void> handleException(Exception e) {

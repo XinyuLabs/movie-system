@@ -10,6 +10,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import com.movie.system.entity.Movie;
 import java.util.List;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -39,7 +40,8 @@ public class MovieService {
         return new PageResult<MovieDTO>(dtoList, moviePage.getTotalElements(), page, pageSize);
     }
 
-    public MovieDTO getById(long id) {
+    public MovieDTO getById(Long id) {
+        Objects.requireNonNull(id, "电影ID不能为空");
         return movieRepository.findById(id).map(Movie::toDTO).orElse(null);
     }
 

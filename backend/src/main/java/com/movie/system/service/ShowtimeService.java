@@ -1,6 +1,7 @@
 package com.movie.system.service;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import com.movie.system.repository.ShowtimeRepository;
 import com.movie.system.repository.MovieRepository;
@@ -10,6 +11,7 @@ import com.movie.system.dto.response.ShowtimeDTO;
 import com.movie.system.entity.Showtime;
 
 import java.util.List;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -18,6 +20,7 @@ public class ShowtimeService {
     private final ShowtimeRepository showtimeRepository;
     private final MovieRepository movieRepository;
     private final HallRepository hallRepository;
+    private final SeatService seatService;
 
     public List<ShowtimeDTO> listAll(String date) {
         List<Showtime> list;
@@ -29,12 +32,14 @@ public class ShowtimeService {
         return list.stream().map(this::attachNames).toList();
     }
 
-    public ShowtimeDTO getById(long id) {
+    public ShowtimeDTO getById(Long id) {
+        Objects.requireNonNull(id, "场次ID不能为空");
         return showtimeRepository.findById(id)
                 .map(this::attachNames)
                 .orElse(null);
     }
 
+    @Transactional
     public ShowtimeDTO create(ShowtimeRequest request) {
         if (!movieRepository.existsById(request.getMovieId())) {
             return null;
@@ -51,10 +56,15 @@ public class ShowtimeService {
         showtime.setPrice(request.getPrice());
         showtime.setStatus(request.getStatus() != null ? request.getStatus() : "SHOWING");
         showtimeRepository.save(showtime);
+
+        // 自动生成该场次的所有座位状态
+        seatService.initShowSeats(showtime);
+
         return attachNames(showtime);
     }
 
-    public ShowtimeDTO update(long id, ShowtimeRequest request) {
+    public ShowtimeDTO update(Long id, ShowtimeRequest request) {
+        Objects.requireNonNull(id, "场次ID不能为空");
         Showtime showtime = showtimeRepository.findById(id).orElse(null);
         if (showtime == null)
             return null;
@@ -76,7 +86,8 @@ public class ShowtimeService {
         return attachNames(showtime);
     }
 
-    public boolean delete(long id) {
+    public boolean delete(Long id) {
+        Objects.requireNonNull(id, "场次ID不能为空");
         if (!showtimeRepository.existsById(id))
             return false;
         showtimeRepository.deleteById(id);

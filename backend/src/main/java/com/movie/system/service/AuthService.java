@@ -1,6 +1,8 @@
 package com.movie.system.service;
 
-import org.springframework.stereotype.Service; 
+import org.springframework.stereotype.Service;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.transaction.annotation.Transactional;
 import com.movie.system.common.Result;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import com.movie.system.security.JwtUtil;
@@ -42,22 +44,22 @@ public class AuthService {
         return Result.success(resp);
     }
 
+    @Transactional
     public Result<LoginResponse> register(RegisterRequest req){
-        // 1. 检查用户名是否已被注册
-        if (userRepository.existsByUsername(req.getUsername())) {
-            return Result.badRequest("用户名已存在");
-        }
-        
-        // 2. 创建新用户
         User user = new User();
         user.setUsername(req.getUsername());
         user.setPassword(passwordEncoder.encode(req.getPassword())); // BCrypt 加密！
         // 如果没有昵称，默认使用用户名
         user.setNickname(req.getNickname() != null ? req.getNickname() : req.getUsername());
         user.setRole("USER"); // 注册默认都是普通用户
-        userRepository.save(user);
-        
-        // 3. 生成 token 并返回
+
+        try {
+            userRepository.save(user);
+        } catch (DataIntegrityViolationException e) {
+            return Result.badRequest("用户名已存在");
+        }
+
+        // 生成 token 并返回
         String token = jwtUtil.generateToken(user);
         return Result.success(new LoginResponse(token, user));
     }
