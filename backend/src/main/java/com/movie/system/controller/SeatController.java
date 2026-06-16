@@ -9,6 +9,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 
 @RestController
@@ -34,11 +35,12 @@ public class SeatController {
      * Body: { "showtimeId": 1, "seatIds": [1,2,3] }
      */
     @PostMapping("/api/seats/lock")
-    public Result<LocalDateTime> lockSeats(@RequestBody LockRequest request,
+    public Result<Long> lockSeats(@RequestBody LockRequest request,
             HttpServletRequest httpRequest) {
         Long userId = getCurrentUserId(httpRequest);
         LocalDateTime expiresAt = seatService.lockSeats(request.showtimeId, request.seatIds, userId);
-        return Result.success(expiresAt);
+        long epochMillis = expiresAt.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
+        return Result.success(epochMillis);
     }
 
     /**

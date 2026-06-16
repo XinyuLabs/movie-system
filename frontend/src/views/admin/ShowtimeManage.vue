@@ -16,7 +16,6 @@
 		</div>
 
 		<el-table :data="list" border stripe v-loading="loading">
-			<el-table-column prop="id" label="ID" width="60" />
 			<el-table-column prop="movieTitle" label="电影名称" min-width="160" />
 			<el-table-column prop="hallName" label="影厅" width="110" />
 			<el-table-column prop="showDate" label="日期" width="110" />

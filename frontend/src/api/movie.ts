@@ -20,3 +20,17 @@ export const getTopMovies = () => {
 export const getMovieById = (id: number) => {
 	return request.get<ApiResponse<Movie>>(`/movies/${id}`);
 };
+
+export interface ShowtimeInfo {
+	id: number;
+	showDate: string;
+	showTime: string;
+	hallName: string;
+	price: number;
+	status: string;
+	movieTitle?: string;
+}
+
+export const getMovieShowtimes = (movieId: number) => {
+	return request.get<ApiResponse<ShowtimeInfo[]>>(`/movies/${movieId}/showtimes`);
+};

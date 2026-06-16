@@ -32,11 +32,6 @@ const router = createRouter({
           component: () => import('@/views/user/MovieDetail.vue'),
         },
         {
-          path: 'seat/:showtimeId',
-          name: 'SeatSelection',
-          component: () => import('@/views/user/SeatSelection.vue'),
-        },
-        {
           path: 'orders',
           name: 'Orders',
           component: () => import('@/views/user/Orders.vue'),

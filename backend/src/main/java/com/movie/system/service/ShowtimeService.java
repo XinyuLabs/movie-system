@@ -22,6 +22,12 @@ public class ShowtimeService {
     private final HallRepository hallRepository;
     private final SeatService seatService;
 
+    public List<ShowtimeDTO> getByMovieId(Long movieId) {
+        Objects.requireNonNull(movieId, "电影ID不能为空");
+        return showtimeRepository.findByMovieId(movieId)
+                .stream().map(this::attachNames).toList();
+    }
+
     public List<ShowtimeDTO> listAll(String date) {
         List<Showtime> list;
         if (date != null && !date.isBlank()) {

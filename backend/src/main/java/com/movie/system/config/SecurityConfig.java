@@ -35,8 +35,7 @@ public class SecurityConfig {
                 // 使用无状态会话管理，即每次请求都需要重新认证
                 .authorizeHttpRequests(auth -> auth // 配置请求的权限
                         .requestMatchers("/api/auth/**").permitAll() // 允许所有用户访问注册和登录接口
-                        .requestMatchers(HttpMethod.GET, "/api/movies", "/api/movies/top").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/movies/**").permitAll() // 电影列表和Top5公开
+                        .requestMatchers(HttpMethod.GET, "/api/movies", "/api/movies/top").permitAll() // 首页列表和Top5公开
                         .requestMatchers("/posters/**").permitAll() // 海报静态资源公开
                         .requestMatchers("/api/admin/**").hasRole("ADMIN") // 管理员接口需要ADMIN角色
                         .anyRequest().authenticated() // 其他请求都需要认证

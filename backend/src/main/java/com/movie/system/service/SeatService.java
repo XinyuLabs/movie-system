@@ -62,10 +62,10 @@ public class SeatService {
     }
 
     /**
-     * 锁定座位（含懒清理：遇到超时锁自动释放）
+     * 锁定座位
      *
      * return expiresAt 锁定到期时间
-     * throws IllegalArgumentException 座位已被售出或被他人锁定
+     * throws IllegalArgumentException 座位不可选（已售/已锁）
      */
     @Transactional
     public LocalDateTime lockSeats(Long showtimeId, List<Long> seatIds, Long userId) {
@@ -77,42 +77,16 @@ public class SeatService {
         LocalDateTime expiresAt = now.plusMinutes(LOCK_DURATION_MINUTES);
 
         for (ShowSeat showSeat : showSeats) {
-            if (isConflict(showSeat, userId, now))
-                continue;
-            doLock(showSeat, userId, now);
+            if (!"AVAILABLE".equals(showSeat.getStatus())) {
+                throw new IllegalArgumentException("座位 " + labelOf(showSeat.getSeatId()) + " 不可选");
+            }
+            showSeat.setStatus("LOCKED");
+            showSeat.setLockedAt(now);
+            showSeat.setLockedBy(userId);
         }
 
         showSeatRepository.saveAll(Objects.requireNonNull(showSeats));
         return expiresAt;
-    }
-
-    /**
-     * 检查座位是否不可锁定
-     * SOLD 或 被他人锁定（未超时）→ 抛异常
-     * 自己锁的（未超时）→ 跳过，不需要改
-     */
-    private boolean isConflict(ShowSeat showSeat, Long userId, LocalDateTime now) {
-        if ("SOLD".equals(showSeat.getStatus())) {
-            throw new IllegalArgumentException("座位 " + labelOf(showSeat.getSeatId()) + " 已售出");
-        }
-        if ("LOCKED".equals(showSeat.getStatus())) {
-            boolean expired = showSeat.getLockedAt() != null
-                    && showSeat.getLockedAt().plusMinutes(LOCK_DURATION_MINUTES).isBefore(now);
-            if (!expired && !userId.equals(showSeat.getLockedBy())) {
-                throw new IllegalArgumentException("座位 " + labelOf(showSeat.getSeatId()) + " 已被其他人锁定");
-            }
-            if (!expired) {
-                return true; // 自己锁的，不需要操作
-            }
-            // 超时 → 继续往下走，重新锁定
-        }
-        return false;
-    }
-
-    private void doLock(ShowSeat showSeat, Long userId, LocalDateTime now) {
-        showSeat.setStatus("LOCKED");
-        showSeat.setLockedAt(now);
-        showSeat.setLockedBy(userId);
     }
 
     /**

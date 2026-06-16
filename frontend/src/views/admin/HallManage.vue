@@ -6,7 +6,6 @@
 		</div>
 
 		<el-table :data="list" border stripe v-loading="loading">
-			<el-table-column prop="id" label="ID" width="60" />
 			<el-table-column prop="name" label="影厅名称" min-width="170" />
 			<el-table-column prop="rows" label="行数" width="70" />
 			<el-table-column prop="cols" label="列数" width="70" />
