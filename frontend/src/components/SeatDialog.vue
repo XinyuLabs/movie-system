@@ -5,7 +5,7 @@
 		title="选择座位"
 		width="700px"
 		:close-on-click-modal="false"
-		@close="handleRelease"
+		@close="handleDialogClose"
 		destroy-on-close
 	>
 		<div v-if="loading" class="loading-wrap">
@@ -13,11 +13,10 @@
 		</div>
 
 		<template v-else-if="seats.length">
-			<SeatMap
-				v-model:selected-ids="selectedIds"
-				:seats="seats"
-				:disabled="locked"
-			/>
+		<SeatMap
+			v-model:selected-ids="selectedIds"
+			:seats="seats"
+		/>
 
 			<div v-if="selectedIds.length" class="bottom-bar">
 				<div class="selected-info">
@@ -25,17 +24,13 @@
 					<span v-for="id in selectedIds" :key="id" class="selected-tag">
 						{{ labelMap[id] }}
 					</span>
+					<span class="total-price">¥{{ price * selectedIds.length }}</span>
 				</div>
 				<div class="bottom-actions">
-					<template v-if="locked">
-						<span class="countdown">{{ remaining }}</span>
-						<el-button @click="handleRelease">取消</el-button>
-					</template>
 					<el-button
-						v-else
 						type="primary"
-						:loading="locking"
-						@click="handleLock"
+						:loading="creating"
+						@click="handleCreateOrder"
 					>
 						确认选座
 					</el-button>
@@ -50,30 +45,28 @@
 <script setup lang="ts">
 import { ref, watch } from "vue";
 import { ElMessage } from "element-plus";
-import { getSeatMap, lockSeats, releaseSeats } from "@/api/seat";
+import { getSeatMap } from "@/api/seat";
+import { createOrder } from "@/api/order";
 import type { SeatDTO } from "@/api/seat";
+import type { OrderDTO } from "@/api/order";
 import SeatMap from "@/components/SeatMap.vue";
 
 const props = defineProps<{
 	visible: boolean;
 	showtimeId: number;
+	price: number;
 }>();
 
 const emit = defineEmits<{
 	"update:visible": [value: boolean];
+	"order-created": [order: OrderDTO];
 }>();
 
 const seats = ref<SeatDTO[]>([]);
 const selectedIds = ref<number[]>([]);
 const loading = ref(false);
-const locking = ref(false);
-const locked = ref(false);
+const creating = ref(false);
 const labelMap = ref<Record<number, string>>({});
-
-// 锁定倒计时
-const remaining = ref("");
-let expiresAt = 0;
-let timer: ReturnType<typeof setInterval> | null = null;
 
 watch(
 	() => props.visible,
@@ -83,7 +76,7 @@ watch(
 		} else {
 			cleanup();
 		}
-	}
+	},
 );
 
 async function loadSeats() {
@@ -102,59 +95,27 @@ async function loadSeats() {
 }
 
 function cleanup() {
-	clearTimer();
 	selectedIds.value = [];
-	locked.value = false;
-	expiresAt = 0;
 }
 
-function clearTimer() {
-	if (timer) {
-		clearInterval(timer);
-		timer = null;
-	}
-}
-
-async function handleLock() {
+async function handleCreateOrder() {
 	if (!selectedIds.value.length) return;
-	locking.value = true;
+	creating.value = true;
 	try {
-		const res = await lockSeats(props.showtimeId, selectedIds.value);
-		expiresAt = res.data.data;
-		locked.value = true;
-		updateRemaining();
-		timer = setInterval(updateRemaining, 1000);
-		ElMessage.success("选座成功，请在 10 分钟内完成支付");
+		const res = await createOrder(props.showtimeId, selectedIds.value);
+		ElMessage.success("订单已创建，请尽快完成支付");
+		emit("order-created", res.data.data);
+		emit("update:visible", false);
 	} catch (err: any) {
-		ElMessage.error(err.response?.data?.message || "选座失败，请重试");
+		ElMessage.error(err.response?.data?.message || "创建订单失败，请重试");
 	} finally {
-		locking.value = false;
+		creating.value = false;
 	}
 }
 
-async function handleRelease() {
-	clearTimer();
-	await releaseSeats(props.showtimeId, selectedIds.value);
-	selectedIds.value = [];
-	locked.value = false;
-	expiresAt = 0;
-	ElMessage.info("已取消选座");
-}
-
-function updateRemaining() {
-	const diff = expiresAt - Date.now();
-	if (diff <= 0) {
-		remaining.value = "00:00";
-		clearTimer();
-		releaseSeats(props.showtimeId, selectedIds.value);
-		selectedIds.value = [];
-		locked.value = false;
-		ElMessage.warning("选座已超时，请重新选座");
-		return;
-	}
-	const m = Math.floor(diff / 60000);
-	const s = Math.floor((diff % 60000) / 1000);
-	remaining.value = `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+function handleDialogClose() {
+	// 未下单直接关闭弹窗 → 无操作（座位未被锁定）
+	cleanup();
 }
 </script>
 
@@ -189,16 +150,16 @@ function updateRemaining() {
 	font-size: 13px;
 }
 
+.total-price {
+	font-size: 16px;
+	font-weight: 700;
+	color: var(--blue);
+	margin-left: 8px;
+}
+
 .bottom-actions {
 	display: flex;
 	align-items: center;
 	gap: 16px;
-}
-
-.countdown {
-	font-size: 18px;
-	font-weight: 700;
-	color: var(--blue);
-	font-variant-numeric: tabular-nums;
 }
 </style>

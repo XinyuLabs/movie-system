@@ -88,18 +88,22 @@
 	<SeatDialog
 		v-model:visible="seatVisible"
 		:showtime-id="selectedShowtimeId"
+		:price="selectedPrice"
+		@order-created="handleOrderCreated"
 	/>
 </template>
 
 <script setup lang="ts">
 import { ref, onMounted } from "vue";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { getMovieById, getMovieShowtimes } from "@/api/movie";
 import type { ShowtimeInfo } from "@/api/movie";
 import type { Movie } from "@/types/movie";
+import type { OrderDTO } from "@/api/order";
 import SeatDialog from "@/components/SeatDialog.vue";
 
 const route = useRoute();
+const router = useRouter();
 const movie = ref<Movie | null>(null);
 
 // 场次弹窗
@@ -110,6 +114,7 @@ const showtimes = ref<ShowtimeInfo[]>([]);
 // 座位弹窗
 const seatVisible = ref(false);
 const selectedShowtimeId = ref(0);
+const selectedPrice = ref(0);
 
 onMounted(async () => {
 	const id = Number(route.params.id);
@@ -144,8 +149,13 @@ async function openShowtimeDialog() {
 function selectShowtime(st: ShowtimeInfo) {
 	if (st.status !== "SHOWING") return;
 	selectedShowtimeId.value = st.id;
+	selectedPrice.value = st.price;
 	showtimeVisible.value = false;
 	seatVisible.value = true;
+}
+
+function handleOrderCreated(order: OrderDTO) {
+	router.push(`/payment/${order.id}`);
 }
 </script>
 

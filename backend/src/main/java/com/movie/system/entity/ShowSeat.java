@@ -12,7 +12,6 @@ import jakarta.persistence.Table;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
-import jakarta.persistence.Version;
 
 @Data
 @Entity
@@ -35,9 +34,6 @@ public class ShowSeat {
     private LocalDateTime lockedAt;
 
     private Long lockedBy;
-
-    @Version
-    private Integer version;
 
     private LocalDateTime createTime;
 

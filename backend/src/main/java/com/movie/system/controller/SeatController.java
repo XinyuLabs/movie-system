@@ -8,8 +8,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.util.List;
 
 @RestController
@@ -35,12 +33,11 @@ public class SeatController {
      * Body: { "showtimeId": 1, "seatIds": [1,2,3] }
      */
     @PostMapping("/api/seats/lock")
-    public Result<Long> lockSeats(@RequestBody LockRequest request,
+    public Result<Void> lockSeats(@RequestBody LockRequest request,
             HttpServletRequest httpRequest) {
         Long userId = getCurrentUserId(httpRequest);
-        LocalDateTime expiresAt = seatService.lockSeats(request.showtimeId, request.seatIds, userId);
-        long epochMillis = expiresAt.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
-        return Result.success(epochMillis);
+        seatService.lockSeats(request.showtimeId, request.seatIds, userId);
+        return Result.success();
     }
 
     /**
@@ -49,8 +46,10 @@ public class SeatController {
      * Body: { "showtimeId": 1, "seatIds": [1,2,3] }
      */
     @PostMapping("/api/seats/release")
-    public Result<Void> releaseSeats(@RequestBody LockRequest request) {
-        seatService.releaseSeats(request.showtimeId, request.seatIds);
+    public Result<Void> releaseSeats(@RequestBody LockRequest request,
+            HttpServletRequest httpRequest) {
+        Long userId = getCurrentUserId(httpRequest);
+        seatService.releaseSeats(request.showtimeId, request.seatIds, userId);
         return Result.success();
     }
 

@@ -37,6 +37,11 @@ const router = createRouter({
           component: () => import('@/views/user/Orders.vue'),
         },
         {
+          path: 'payment/:id',
+          name: 'Payment',
+          component: () => import('@/views/user/PaymentPage.vue'),
+        },
+        {
           path: 'profile',
           name: 'Profile',
           component: () => import('@/views/user/Profile.vue'),

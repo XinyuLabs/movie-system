@@ -10,17 +10,17 @@
 			<div class="header-right">
 				<template v-if="authStore.isLoggedIn()">
 					<el-dropdown>
-						<span class="user-name">{{
-							authStore.user?.nickname || authStore.user?.username
+						<span class="user-avatar" :style="{ background: avatarColor }">{{
+							avatarLetter
 						}}</span>
 						<template #dropdown>
 							<el-dropdown-menu>
-								<el-dropdown-item v-if="!isProfile" @click="router.push('/profile')"
-									>个人中心</el-dropdown-item
-								>
-								<el-dropdown-item @click="handleLogout"
-									>退出登录</el-dropdown-item
-								>
+								<el-dropdown-item v-if="!isProfile" @click="router.push('/profile')">
+									个人空间
+								</el-dropdown-item>
+								<el-dropdown-item divided @click="handleLogout">
+									退出登录
+								</el-dropdown-item>
 							</el-dropdown-menu>
 						</template>
 					</el-dropdown>
@@ -48,6 +48,23 @@ const authStore = useAuthStore();
 
 const isHome = computed(() => route.path === "/");
 const isProfile = computed(() => route.path === "/profile");
+
+const avatarLetter = computed(() => {
+	return (authStore.user?.nickname || authStore.user?.username || "?").charAt(0).toUpperCase();
+});
+
+const avatarColors = [
+	"#409eff", "#67c23a", "#e6a23c", "#f56c6c", "#909399",
+	"#b37feb", "#5cdbd3", "#ff85c0", "#ffc069", "#95de64",
+];
+const avatarColor = computed(() => {
+	const name = authStore.user?.username || "";
+	let hash = 0;
+	for (let i = 0; i < name.length; i++) {
+		hash = name.charCodeAt(i) + ((hash << 5) - hash);
+	}
+	return avatarColors[Math.abs(hash) % avatarColors.length];
+});
 
 function handleLogout() {
 	authStore.logout();
@@ -115,10 +132,19 @@ function handleLogout() {
 .register-btn:hover {
 	background: var(--blue-light);
 }
-.user-name {
+.user-avatar {
+	width: 36px;
+	height: 36px;
+	border-radius: 50%;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	color: #fff;
+	font-size: 16px;
+	font-weight: 600;
 	cursor: pointer;
-	color: var(--text-primary);
-	font-size: 20px;
+	user-select: none;
+	flex-shrink: 0;
 }
 .user-main {
 	flex: 1;

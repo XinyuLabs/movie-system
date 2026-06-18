@@ -6,6 +6,7 @@ import lombok.RequiredArgsConstructor;
 import com.movie.system.repository.ShowtimeRepository;
 import com.movie.system.repository.MovieRepository;
 import com.movie.system.repository.HallRepository;
+import com.movie.system.repository.ShowSeatRepository;
 import com.movie.system.dto.request.ShowtimeRequest;
 import com.movie.system.dto.response.ShowtimeDTO;
 import com.movie.system.entity.Showtime;
@@ -20,6 +21,7 @@ public class ShowtimeService {
     private final ShowtimeRepository showtimeRepository;
     private final MovieRepository movieRepository;
     private final HallRepository hallRepository;
+    private final ShowSeatRepository showSeatRepository;
     private final SeatService seatService;
 
     public List<ShowtimeDTO> getByMovieId(Long movieId) {
@@ -92,10 +94,13 @@ public class ShowtimeService {
         return attachNames(showtime);
     }
 
+    @Transactional
     public boolean delete(Long id) {
         Objects.requireNonNull(id, "场次ID不能为空");
         if (!showtimeRepository.existsById(id))
             return false;
+        // 先清理该场次的座位记录，避免孤儿数据
+        showSeatRepository.deleteByShowtimeId(id);
         showtimeRepository.deleteById(id);
         return true;
     }

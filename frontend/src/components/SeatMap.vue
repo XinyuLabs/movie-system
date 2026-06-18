@@ -71,7 +71,8 @@ function getRowSeats(row: string) {
 
 function seatClass(seat: SeatDTO) {
 	if (props.selectedIds.includes(seat.seatId)) return "selected";
-	if (seat.status !== "AVAILABLE") return "sold";
+	if (seat.status === "SOLD") return "sold";
+	if (seat.status === "LOCKED") return "locked";
 	return "available";
 }
 
@@ -178,6 +179,12 @@ function toggleSeat(seat: SeatDTO) {
 	border-color: var(--yellow);
 }
 
+.seat.locked {
+	background: #e6a23c;
+	border-color: #e6a23c;
+	cursor: default;
+}
+
 .seat.sold {
 	background: var(--border-color);
 	border-color: var(--border-color);
@@ -209,6 +216,10 @@ function toggleSeat(seat: SeatDTO) {
 .dot.available {
 	background: var(--white);
 	border: 1px solid var(--border-color);
+}
+
+.dot.locked {
+	background: #e6a23c;
 }
 
 .dot.sold {

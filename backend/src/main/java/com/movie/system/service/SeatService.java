@@ -62,58 +62,31 @@ public class SeatService {
     }
 
     /**
-     * 锁定座位
-     *
-     * return expiresAt 锁定到期时间
-     * throws IllegalArgumentException 座位不可选（已售/已锁）
+     * 锁定座位（批量原子操作）
      */
     @Transactional
-    public LocalDateTime lockSeats(Long showtimeId, List<Long> seatIds, Long userId) {
+    public void lockSeats(Long showtimeId, List<Long> seatIds, Long userId) {
         Objects.requireNonNull(showtimeId, "场次ID不能为空");
         Objects.requireNonNull(userId, "用户ID不能为空");
-        List<ShowSeat> showSeats = showSeatRepository.findByShowtimeIdAndSeatIdIn(showtimeId, seatIds);
 
         LocalDateTime now = LocalDateTime.now();
-        LocalDateTime expiresAt = now.plusMinutes(LOCK_DURATION_MINUTES);
-
-        for (ShowSeat showSeat : showSeats) {
-            if (!"AVAILABLE".equals(showSeat.getStatus())) {
-                throw new IllegalArgumentException("座位 " + labelOf(showSeat.getSeatId()) + " 不可选");
-            }
-            showSeat.setStatus("LOCKED");
-            showSeat.setLockedAt(now);
-            showSeat.setLockedBy(userId);
+        int updated = showSeatRepository.batchLockAvailable(showtimeId, seatIds, now, userId);
+        if (updated != seatIds.size()) {
+            throw new IllegalArgumentException("座位已被锁定，请刷新重试");
         }
-
-        showSeatRepository.saveAll(Objects.requireNonNull(showSeats));
-        return expiresAt;
-    }
-
-    /**
-     * 根据 seatId 获取座位的行列标签
-     */
-    private String labelOf(Long seatId) {
-        Objects.requireNonNull(seatId, "座位ID不能为空");
-        return seatRepository.findById(seatId)
-                .map(s -> s.getRowLabel() + s.getColLabel())
-                .orElse(String.valueOf(seatId));
     }
 
     /**
      * 释放座位（用户超时主动释放 / 取消订单）
      */
     @Transactional
-    public void releaseSeats(Long showtimeId, List<Long> seatIds) {
+    public void releaseSeats(Long showtimeId, List<Long> seatIds, Long userId) {
         Objects.requireNonNull(showtimeId, "场次ID不能为空");
-        List<ShowSeat> showSeats = showSeatRepository.findByShowtimeIdAndSeatIdIn(showtimeId, seatIds);
-        for (ShowSeat showSeat : showSeats) {
-            if ("LOCKED".equals(showSeat.getStatus())) {
-                showSeat.setStatus("AVAILABLE");
-                showSeat.setLockedAt(null);
-                showSeat.setLockedBy(null);
-            }
+        Objects.requireNonNull(userId, "用户ID不能为空");
+        for (Long seatId : seatIds) {
+            // 原子操作：仅当 status='LOCKED' 且由当前用户锁定时才释放
+            showSeatRepository.releaseLocked(showtimeId, seatId, userId);
         }
-        showSeatRepository.saveAll(Objects.requireNonNull(showSeats));
     }
 
     /**
