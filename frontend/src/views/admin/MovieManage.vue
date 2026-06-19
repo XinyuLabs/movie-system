@@ -143,7 +143,6 @@
 						<el-input v-model="form.posterUrl" placeholder="支持 JPG/PNG，不超过 5MB" style="flex: 1" />
 						<el-upload
 							:action="uploadUrl"
-							:headers="uploadHeaders"
 							name="file"
 							:show-file-list="false"
 							:on-success="handleUploadSuccess"
@@ -176,7 +175,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
-import { getToken } from "@/utils/token";
 import { getMovieList, createMovie, updateMovie, deleteMovie } from "@/api/admin/movie";
 import type { MovieData } from "@/api/admin/movie";
 
@@ -205,9 +203,7 @@ const form = ref<MovieData>({
 });
 
 const uploadUrl = `${import.meta.env.VITE_API_BASE || "/api"}/admin/posters/upload`;
-const uploadHeaders = computed(() => ({
-	Authorization: `Bearer ${getToken()}`,
-}));
+// JWT 由 HttpOnly cookie 自动携带，无需手动 Authorization header
 
 function handleUploadSuccess(response: any) {
 	if (response.code === 200) {

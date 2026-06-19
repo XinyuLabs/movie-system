@@ -1,5 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { getToken } from '@/utils/token'
+import { useAuthStore } from '@/stores/auth'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -96,25 +96,34 @@ const router = createRouter({
 // ─── 路由守卫 ──────────────────────
 const whiteList = ['/login', '/register'] // 白名单：不登录也能访问
 
-router.beforeEach((to, _from, next) => {
-  const token = getToken()
+router.beforeEach(async (to, _from, next) => {
+  const authStore = useAuthStore()
 
+  // 白名单页面：直接放行
   if (whiteList.includes(to.path)) {
-    // 已登录用户访问登录/注册页 → 直接跳首页
-    if (token) {
-      next('/')
-    } else {
-      next()
-    }
-  } else {
-    // 没 token → 踢回登录页，带上来源路径
-    if (!token) {
-      // ${to.path} 是模板字符串的变量插值——把 to.path 的值拼进去
-      next(`/login?redirect=${to.path}`)
-    } else {
-      next()
-    }
+    next()
+    return
   }
+
+  // 确保 auth store 已完成初始化（/me 请求）
+  if (!authStore.initialized) {
+    const isAdminRoute = to.path.startsWith('/admin')
+    await authStore.init(isAdminRoute)
+  }
+
+  // 未登录 → 踢回登录页
+  if (!authStore.isLoggedIn()) {
+    next(`/login?redirect=${to.path}`)
+    return
+  }
+
+  // 管理员路由需要 ADMIN 角色
+  if (to.path.startsWith('/admin') && authStore.user?.role !== 'ADMIN') {
+    next(`/login?redirect=${to.path}`)
+    return
+  }
+
+  next()
 })
 
 export default router

@@ -2,10 +2,10 @@ package com.movie.system.controller;
 
 import com.movie.system.common.Result;
 import com.movie.system.dto.response.SeatDTO;
-import com.movie.system.security.JwtUtil;
+import com.movie.system.security.UserPrincipal;
 import com.movie.system.service.SeatService;
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -15,7 +15,6 @@ import java.util.List;
 public class SeatController {
 
     private final SeatService seatService;
-    private final JwtUtil jwtUtil;
 
     /**
      * 获取某场次的座位图
@@ -34,9 +33,8 @@ public class SeatController {
      */
     @PostMapping("/api/seats/lock")
     public Result<Void> lockSeats(@RequestBody LockRequest request,
-            HttpServletRequest httpRequest) {
-        Long userId = getCurrentUserId(httpRequest);
-        seatService.lockSeats(request.showtimeId, request.seatIds, userId);
+            @AuthenticationPrincipal UserPrincipal user) {
+        seatService.lockSeats(request.showtimeId, request.seatIds, user.id());
         return Result.success();
     }
 
@@ -47,22 +45,9 @@ public class SeatController {
      */
     @PostMapping("/api/seats/release")
     public Result<Void> releaseSeats(@RequestBody LockRequest request,
-            HttpServletRequest httpRequest) {
-        Long userId = getCurrentUserId(httpRequest);
-        seatService.releaseSeats(request.showtimeId, request.seatIds, userId);
+            @AuthenticationPrincipal UserPrincipal user) {
+        seatService.releaseSeats(request.showtimeId, request.seatIds, user.id());
         return Result.success();
-    }
-
-    /**
-     * 从 JWT 中提取当前用户 ID
-     */
-    private Long getCurrentUserId(HttpServletRequest request) {
-        String authHeader = request.getHeader("Authorization");
-        if (authHeader != null && authHeader.startsWith("Bearer ")) {
-            String token = authHeader.substring(7);
-            return jwtUtil.getUserIdFromToken(token);
-        }
-        throw new IllegalArgumentException("未登录");
     }
 
     /**

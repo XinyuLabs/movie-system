@@ -34,11 +34,15 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 // 使用无状态会话管理，即每次请求都需要重新认证
                 .authorizeHttpRequests(auth -> auth // 配置请求的权限
-                        .requestMatchers("/api/auth/**").permitAll() // 允许所有用户访问注册和登录接口
-                        .requestMatchers(HttpMethod.GET, "/api/movies", "/api/movies/top").permitAll() // 首页列表和Top5公开
-                        .requestMatchers("/posters/**").permitAll() // 海报静态资源公开
-                        .requestMatchers("/api/admin/**").hasRole("ADMIN") // 管理员接口需要ADMIN角色
-                        .anyRequest().authenticated() // 其他请求都需要认证
+                        // 公开接口（不登录也能访问）
+                        .requestMatchers("/api/auth/login", "/api/auth/register").permitAll()
+                        .requestMatchers("/api/auth/me", "/api/admin/auth/me").permitAll() // 通过 cookie 自行校验
+                        .requestMatchers(HttpMethod.GET, "/api/movies", "/api/movies/top").permitAll()
+                        .requestMatchers("/posters/**").permitAll()
+                        // 管理员接口需要 ADMIN 角色
+                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        // 其他请求都需要认证
+                        .anyRequest().authenticated()
                 )
                 .exceptionHandling(ex -> ex.authenticationEntryPoint(jwtAuthenticationEntryPoint))
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);

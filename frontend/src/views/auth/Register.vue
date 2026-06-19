@@ -75,9 +75,10 @@ const handleRegister = async () => {
 			username: form.username,
 			password: form.password,
 		});
-		const { token, user } = res.data.data;
+		const { user } = res.data.data;
 
-		authStore.login(token, user);
+		// token 由后端 HttpOnly cookie 管理，前端只存用户信息
+		authStore.login(user);
 
 		ElMessage.success("注册成功，正在跳转首页");
 

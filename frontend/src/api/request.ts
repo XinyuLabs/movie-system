@@ -1,23 +1,17 @@
 import axios from 'axios'
 import { ElMessage } from 'element-plus'
-import { getToken, removeToken } from '@/utils/token'
 import type { ApiResponse } from '@/types/api'
 
-const request = axios.create({ // 创建一个 axios 实例
-  // 默认带上BaseURL路径
+const request = axios.create({
   baseURL: import.meta.env.VITE_API_BASE || '/api',
   timeout: 15000,
+  // cookie 由浏览器自动发送
+  withCredentials: true,
 })
 
-// 请求拦截器：自动带 Token
+// 请求拦截器：不再手动塞 Authorization header，cookie 由浏览器自动携带
 request.interceptors.request.use(
-  (config) => {
-    const token = getToken()
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`
-    }
-    return config
-  },
+  (config) => config,
   (error) => Promise.reject(error)
 )
 
@@ -33,7 +27,7 @@ request.interceptors.response.use(
   },
   (error) => {
     if (error.response?.status === 401) {
-      removeToken()
+      // token 无效或过期 → 跳转登录页
       window.location.href = '/login'
     } else {
       ElMessage.error(error.response?.data?.message || '网络错误')

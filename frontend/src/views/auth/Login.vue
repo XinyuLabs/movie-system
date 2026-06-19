@@ -65,10 +65,10 @@ const handleLogin = async () => {
 			username: form.username,
 			password: form.password,
 		});
-		const { token, user } = res.data.data;
+		const { user } = res.data.data;
 
-		// 存到Pinia，会同步到localStorage
-		authStore.login(token, user);
+		// token 由后端 HttpOnly cookie 管理，前端只存用户信息
+		authStore.login(user);
 
 		ElMessage.success("登录成功");
 

@@ -2,10 +2,10 @@ package com.movie.system.controller;
 
 import com.movie.system.common.Result;
 import com.movie.system.dto.response.OrderDTO;
-import com.movie.system.security.JwtUtil;
+import com.movie.system.security.UserPrincipal;
 import com.movie.system.service.OrderService;
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -15,20 +15,17 @@ import java.util.List;
 public class OrderController {
 
     private final OrderService orderService;
-    private final JwtUtil jwtUtil;
 
     // ==================== 用户端 ====================
 
     /**
      * 创建订单（锁定座位 + 生成 PENDING 订单）
      * POST /api/orders/create
-     * Body: { "showtimeId": 1, "seatIds": [1,2,3] }
      */
     @PostMapping("/api/orders/create")
     public Result<OrderDTO> createOrder(@RequestBody CreateRequest request,
-            HttpServletRequest httpRequest) {
-        Long userId = getCurrentUserId(httpRequest);
-        OrderDTO order = orderService.createOrder(userId, request.showtimeId, request.seatIds);
+                                        @AuthenticationPrincipal UserPrincipal user) {
+        OrderDTO order = orderService.createOrder(user.id(), request.showtimeId, request.seatIds);
         return Result.success(order);
     }
 
@@ -38,9 +35,8 @@ public class OrderController {
      */
     @PostMapping("/api/orders/{id}/pay")
     public Result<OrderService.PayResult> payOrder(@PathVariable Long id,
-            HttpServletRequest httpRequest) {
-        Long userId = getCurrentUserId(httpRequest);
-        OrderService.PayResult result = orderService.payOrder(userId, id);
+                                                   @AuthenticationPrincipal UserPrincipal user) {
+        OrderService.PayResult result = orderService.payOrder(user.id(), id);
         if (result.isSuccess()) {
             return Result.success(result);
         }
@@ -53,9 +49,8 @@ public class OrderController {
      */
     @DeleteMapping("/api/orders/{id}")
     public Result<OrderDTO> cancelOrder(@PathVariable Long id,
-            HttpServletRequest httpRequest) {
-        Long userId = getCurrentUserId(httpRequest);
-        OrderDTO order = orderService.cancelOrder(userId, id);
+                                        @AuthenticationPrincipal UserPrincipal user) {
+        OrderDTO order = orderService.cancelOrder(user.id(), id);
         return Result.success(order);
     }
 
@@ -64,9 +59,8 @@ public class OrderController {
      * GET /api/orders/my
      */
     @GetMapping("/api/orders/my")
-    public Result<List<OrderDTO>> getMyOrders(HttpServletRequest httpRequest) {
-        Long userId = getCurrentUserId(httpRequest);
-        return Result.success(orderService.getMyOrders(userId));
+    public Result<List<OrderDTO>> getMyOrders(@AuthenticationPrincipal UserPrincipal user) {
+        return Result.success(orderService.getMyOrders(user.id()));
     }
 
     /**
@@ -75,9 +69,8 @@ public class OrderController {
      */
     @GetMapping("/api/orders/{id}")
     public Result<OrderDTO> getOrderDetail(@PathVariable Long id,
-            HttpServletRequest httpRequest) {
-        Long userId = getCurrentUserId(httpRequest);
-        OrderDTO order = orderService.getOrderDetail(userId, id);
+                                           @AuthenticationPrincipal UserPrincipal user) {
+        OrderDTO order = orderService.getOrderDetail(user.id(), id);
         return Result.success(order);
     }
 
@@ -87,21 +80,9 @@ public class OrderController {
      */
     @PostMapping("/api/orders/{id}/refund-request")
     public Result<OrderDTO> requestRefund(@PathVariable Long id,
-            HttpServletRequest httpRequest) {
-        Long userId = getCurrentUserId(httpRequest);
-        OrderDTO order = orderService.requestRefund(userId, id);
+                                          @AuthenticationPrincipal UserPrincipal user) {
+        OrderDTO order = orderService.requestRefund(user.id(), id);
         return Result.success(order);
-    }
-
-    // ==================== 通用 ====================
-
-    private Long getCurrentUserId(HttpServletRequest request) {
-        String authHeader = request.getHeader("Authorization");
-        if (authHeader != null && authHeader.startsWith("Bearer ")) {
-            String token = authHeader.substring(7);
-            return jwtUtil.getUserIdFromToken(token);
-        }
-        throw new IllegalArgumentException("未登录");
     }
 
     static class CreateRequest {

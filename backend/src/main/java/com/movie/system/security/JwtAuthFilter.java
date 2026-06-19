@@ -2,6 +2,7 @@ package com.movie.system.security;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
+import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -29,34 +30,47 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             @NonNull HttpServletResponse response,
             @NonNull FilterChain filterChain)
             throws ServletException, IOException {
-        // 1. 从请求头拿到 Authorization
-        String authHeader = request.getHeader("Authorization");
+        // 1. 从 cookie 读取 token
+        //    /api/admin/* 路径 → 读 admin_token cookie
+        //    其他路径 → 读 token cookie
+        String token = extractTokenFromCookie(request);
 
-        // 2. 判断有没有且是 Bearer 开头
-        if (authHeader != null && authHeader.startsWith("Bearer ")) {
+        // 2. 验证 token
+        if (token != null && jwtUtil.validateToken(token)) {
+            Long userId = jwtUtil.getUserIdFromToken(token);
+            String username = jwtUtil.getUsernameFromToken(token);
+            String role = jwtUtil.getRoleFromToken(token);
 
-            String token = authHeader.substring(7);
+            // 使用 UserPrincipal 作为主体，方便 Controller 通过 @AuthenticationPrincipal 获取
+            UserPrincipal principal = new UserPrincipal(userId, username, role);
 
-            // 3. 验证 token
-            if (jwtUtil.validateToken(token)) {
+            UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(
+                    principal, null, List.of(new SimpleGrantedAuthority("ROLE_" + role)));
 
-                String username = jwtUtil.getUsernameFromToken(token);
-                String role = jwtUtil.getRoleFromToken(token);
-
-                // Spring Security 里的一个认证令牌
-                // 主体是用户名，权限是角色
-                UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(
-                        username, null, List.of(new SimpleGrantedAuthority("ROLE_" + role)));
-
-                // 把请求的额外信息（客户端 IP、sessionId 等）附到这个认证对象上。
-                // 不是必选项，但方便以后审计日志查"谁从哪个 IP 访问的"
-                auth.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-                // 把认证对象放到 Spring Security 的上下文里
-                SecurityContextHolder.getContext().setAuthentication(auth);
-            }
+            auth.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+            SecurityContextHolder.getContext().setAuthentication(auth);
         }
 
-        // 4. 放行（无论有没有 token，都放行；没 token 时 Security 会自动拦截）
+        // 3. 放行（没 token 时 Security 会自动拦截）
         filterChain.doFilter(request, response);
+    }
+
+    /**
+     * 从 cookie 中提取 JWT token，根据请求路径选择对应的 cookie 名。
+     */
+    private String extractTokenFromCookie(HttpServletRequest request) {
+        Cookie[] cookies = request.getCookies();
+        if (cookies == null) return null;
+
+        String path = request.getRequestURI();
+        String cookieName = path.startsWith("/api/admin/") ? "admin_token" : "token";
+
+        for (Cookie c : cookies) {
+            if (cookieName.equals(c.getName())) {
+                String val = c.getValue();
+                return val != null && !val.isEmpty() ? val : null;
+            }
+        }
+        return null;
     }
 }

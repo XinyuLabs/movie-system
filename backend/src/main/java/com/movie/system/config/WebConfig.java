@@ -11,6 +11,6 @@ public class WebConfig implements WebMvcConfigurer {
     @Override
     public void addResourceHandlers(@NonNull ResourceHandlerRegistry registry) {
         registry.addResourceHandler("/posters/**")
-                .addResourceLocations("file:./posters/", "classpath:/static/posters/");
+                .addResourceLocations("file:./posters/");
     }
 }

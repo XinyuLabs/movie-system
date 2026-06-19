@@ -1,19 +1,18 @@
-const TOKEN_KEY = 'movie_token'
 const USER_KEY = 'movie_user'
 
-export function getToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY)
+/**
+ * token 由后端 HttpOnly cookie 管理，前端不再读写 localStorage token。
+ * 此文件只缓存用户基本信息（用于页面快速展示，如头像、昵称）。
+ */
+
+interface UserInfo {
+  id?: number
+  nickname: string
+  username: string
+  role: string
 }
 
-export function setToken(token: string): void {
-  localStorage.setItem(TOKEN_KEY, token)
-}
-
-export function removeToken(): void {
-  localStorage.removeItem(TOKEN_KEY)
-}
-
-export function getUser(): any {
+export function getUser(): UserInfo | null {
   const raw = localStorage.getItem(USER_KEY)
   if (!raw) return null
   try {
@@ -21,13 +20,6 @@ export function getUser(): any {
   } catch {
     return null
   }
-}
-
-interface UserInfo {
-  id?: number
-  nickname: string
-  username: string
-  role: string
 }
 
 export function setUser(user: UserInfo): void {

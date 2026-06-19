@@ -23,8 +23,8 @@ export interface UserInfo {
 }
 
 // 定义登录注册成功后的返回类型
+// token 通过 HttpOnly cookie 下发，响应体只含用户信息
 export interface LoginResult {
-  token: string;
   user: UserInfo;
 }
 
