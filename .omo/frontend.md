@@ -953,42 +953,78 @@ function statusLabel(status?: string): string {
 | 评分 | `el-input-number` | 0-10, step=0.1 |
 | 又名 | `el-input` | — |
 | 状态 | `el-select` | 编辑模式可用 |
-| **海报** | `el-input` + `el-upload` | 双模式：输入URL/上传文件 |
+| **海报** | `el-input` + 自定义 file input | 双模式：输入URL/选择本地图片（延迟上传，保存时才上传到服务器） |
 | 简介 | `el-textarea` | 4 行 |
 
-### 海报上传
+### 海报上传（延迟到保存时执行）
 
-```html
-<div style="display: flex; gap: 8px; width: 100%">
-  <el-input v-model="form.posterUrl" placeholder="支持 JPG/PNG，不超过 5MB" style="flex: 1" />
-  <el-upload
-    :action="uploadUrl"
-    name="file"
-    :show-file-list="false"
-    :on-success="handleUploadSuccess"
-    :on-error="handleUploadError"
-    :before-upload="beforeUpload"
-  >
-    <el-button size="default" type="primary">选择图片</el-button>
-  </el-upload>
-</div>
+**设计要点**：用户选择图片后仅生成本地预览（`URL.createObjectURL`），不上传服务器。实际上传发生在点击「保存」时，与电影数据一同提交（先上传获取 URL，再保存电影），避免选图即上传导致的孤儿文件和用户困惑。
+
+```vue
+<el-form-item label="海报">
+  <div style="display: flex; gap: 8px; width: 100%; align-items: flex-start">
+    <div style="flex: 1; display: flex; flex-direction: column; gap: 8px">
+      <el-input v-model="form.posterUrl" placeholder="输入海报URL，或选择本地图片上传" />
+      <div style="display: flex; gap: 8px; align-items: center">
+        <el-button size="default" type="primary" @click="triggerFileInput">选择图片</el-button>
+        <span v-if="pendingFileName" style="font-size: 13px; color: var(--text-secondary)">
+          已选择: {{ pendingFileName }}
+        </span>
+      </div>
+    </div>
+    <div v-if="previewUrl" style="width: 100px; height: 140px; flex-shrink: 0; ...">
+      <img :src="previewUrl" style="width: 100%; height: 100%; object-fit: cover" />
+    </div>
+  </div>
+  <input ref="fileInputRef" type="file" accept="image/jpeg,image/png,image/webp"
+         style="display: none" @change="onFileSelected" />
+</el-form-item>
 ```
 
 ```ts
-const uploadUrl = `${import.meta.env.VITE_API_BASE || "/api"}/admin/posters/upload`
+const fileInputRef = ref<HTMLInputElement>()
+const pendingUploadFile = ref<File | null>(null)
+const pendingFileName = ref("")
+const previewUrl = ref("")
 
-function handleUploadSuccess(response: any) {
-  if (response.code === 200) {
-    form.value.posterUrl = response.data  // 上传后自动填路径
-  }
+function onFileSelected(e: Event) {
+  const file = (e.target as HTMLInputElement).files?.[0]
+  if (!file) return
+  // 校验格式和大小
+  pendingUploadFile.value = file
+  pendingFileName.value = file.name
+  previewUrl.value = URL.createObjectURL(file)   // 本地预览
 }
 
-function beforeUpload(file: File) {
-  const isImage = ["image/jpeg", "image/png", "image/webp"].includes(file.type)
-  if (!isImage) { ElMessage.error("仅支持 JPG/PNG/WebP 格式"); return false }
-  if (file.size > 5 * 1024 * 1024) { ElMessage.error("图片不能超过 5MB"); return false }
-  return true
+async function uploadPendingFile(): Promise<string | null> {
+  if (!pendingUploadFile.value) return null
+  const formData = new FormData()
+  formData.append("file", pendingUploadFile.value)
+  const res = await request.post("/admin/posters/upload", formData, {
+    headers: { "Content-Type": "multipart/form-data" },
+  })
+  return res.data.data  // 返回 /posters/uuid.jpg
 }
+```
+
+**保存时的数据流**：
+
+```mermaid
+sequenceDiagram
+    participant 管理员
+    participant 前端弹窗
+    participant 后端 /upload
+    participant 后端 /movies CRUD
+
+    管理员->>前端弹窗: 选择图片
+    前端弹窗->>前端弹窗: 本地预览（不上传）
+    管理员->>前端弹窗: 填写其他字段 → 点击保存
+    前端弹窗->>后端 /upload: POST 上传图片
+    后端 /upload-->>前端弹窗: 返回 /posters/uuid.jpg
+    前端弹窗->>前端弹窗: form.posterUrl = 返回路径
+    前端弹窗->>后端 /movies CRUD: POST/PUT 保存电影
+    后端 /movies CRUD-->>前端弹窗: 200
+    前端弹窗-->>管理员: "创建成功" / "更新成功"
 ```
 
 ---

@@ -139,19 +139,27 @@
 				</el-row>
 
 				<el-form-item label="海报">
-					<div style="display: flex; gap: 8px; width: 100%">
-						<el-input v-model="form.posterUrl" placeholder="支持 JPG/PNG，不超过 5MB" style="flex: 1" />
-						<el-upload
-							:action="uploadUrl"
-							name="file"
-							:show-file-list="false"
-							:on-success="handleUploadSuccess"
-							:on-error="handleUploadError"
-							:before-upload="beforeUpload"
-						>
-							<el-button size="default" type="primary">选择图片</el-button>
-						</el-upload>
+					<div style="display: flex; gap: 8px; width: 100%; align-items: flex-start">
+						<div style="flex: 1; display: flex; flex-direction: column; gap: 8px">
+							<el-input v-model="form.posterUrl" placeholder="输入海报URL，或选择本地图片上传" />
+							<div style="display: flex; gap: 8px; align-items: center">
+								<el-button size="default" type="primary" @click="triggerFileInput">选择图片</el-button>
+								<span v-if="pendingFileName" style="font-size: 13px; color: var(--text-secondary)">
+									已选择: {{ pendingFileName }}
+								</span>
+							</div>
+						</div>
+						<div v-if="previewUrl" style="width: 100px; height: 140px; flex-shrink: 0; border-radius: 4px; overflow: hidden; border: 1px solid var(--border-color)">
+							<img :src="previewUrl" style="width: 100%; height: 100%; object-fit: cover" />
+						</div>
 					</div>
+					<input
+						ref="fileInputRef"
+						type="file"
+						accept="image/jpeg,image/png,image/webp"
+						style="display: none"
+						@change="onFileSelected"
+					/>
 				</el-form-item>
 
 				<el-form-item label="简介">
@@ -177,6 +185,7 @@ import { ref, computed, onMounted } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { getMovieList, createMovie, updateMovie, deleteMovie } from "@/api/admin/movie";
 import type { MovieData } from "@/api/admin/movie";
+import request from "@/api/request";
 
 const list = ref<MovieData[]>([]);
 const loading = ref(false);
@@ -202,33 +211,52 @@ const form = ref<MovieData>({
 	status: "COMING_SOON",
 });
 
-const uploadUrl = `${import.meta.env.VITE_API_BASE || "/api"}/admin/posters/upload`;
-// JWT 由 HttpOnly cookie 自动携带，无需手动 Authorization header
+// ── 海报文件上传（延迟到保存时执行） ──
+const fileInputRef = ref<HTMLInputElement>();
+const pendingUploadFile = ref<File | null>(null);
+const pendingFileName = ref("");
+const previewUrl = ref("");
 
-function handleUploadSuccess(response: any) {
-	if (response.code === 200) {
-		form.value.posterUrl = response.data;
-		ElMessage.success("海报上传成功");
-	} else {
-		ElMessage.error(response.message || "上传失败");
-	}
+function triggerFileInput() {
+	fileInputRef.value?.click();
 }
 
-function handleUploadError() {
-	ElMessage.error("上传失败，请重试");
-}
+function onFileSelected(e: Event) {
+	const input = e.target as HTMLInputElement;
+	const file = input.files?.[0];
+	if (!file) return;
 
-function beforeUpload(file: File) {
 	const isImage = ["image/jpeg", "image/png", "image/webp"].includes(file.type);
 	if (!isImage) {
 		ElMessage.error("仅支持 JPG/PNG/WebP 格式");
-		return false;
+		return;
 	}
 	if (file.size > 5 * 1024 * 1024) {
 		ElMessage.error("图片不能超过 5MB");
-		return false;
+		return;
 	}
-	return true;
+
+	pendingUploadFile.value = file;
+	pendingFileName.value = file.name;
+
+	// 本地预览
+	if (previewUrl.value) URL.revokeObjectURL(previewUrl.value);
+	previewUrl.value = URL.createObjectURL(file);
+}
+
+async function uploadPendingFile(): Promise<string | null> {
+	const file = pendingUploadFile.value;
+	if (!file) return null;
+
+	const formData = new FormData();
+	formData.append("file", file);
+	const res = await request.post("/admin/posters/upload", formData, {
+		headers: { "Content-Type": "multipart/form-data" },
+	});
+	const url = res.data.data as string;
+	pendingUploadFile.value = null;
+	pendingFileName.value = "";
+	return url;
 }
 
 function statusTagType(status?: string): "success" | "warning" | "info" {
@@ -270,6 +298,15 @@ async function fetchList() {
 }
 
 function openDialog(row?: MovieData) {
+	// 清除文件上传状态
+	pendingUploadFile.value = null;
+	pendingFileName.value = "";
+	if (previewUrl.value) {
+		URL.revokeObjectURL(previewUrl.value);
+		previewUrl.value = "";
+	}
+	if (fileInputRef.value) fileInputRef.value.value = "";
+
 	if (row) {
 		isEdit.value = true;
 		editId.value = row.id!;
@@ -320,6 +357,12 @@ async function handleSave() {
 
 	saving.value = true;
 	try {
+		// 先上传海报（如果有新选的文件），再保存电影
+		const uploadedUrl = await uploadPendingFile();
+		if (uploadedUrl) {
+			form.value.posterUrl = uploadedUrl;
+		}
+
 		if (isEdit.value && editId.value !== null) {
 			await updateMovie(editId.value, form.value);
 			ElMessage.success("更新成功");
