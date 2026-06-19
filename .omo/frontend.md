@@ -66,7 +66,7 @@ flowchart LR
 | `/admin/halls` | HallManage | AdminLayout | HallManage.vue | 影厅管理 |
 | `/admin/showtimes` | ShowtimeManage | AdminLayout | ShowtimeManage.vue | 排片管理 |
 | `/admin/orders` | OrderManage | AdminLayout | OrderManage.vue | 订单管理 |
-| `/admin/users` | UserManage | AdminLayout | UserManage.vue | 用户管理（占位） |
+| `/admin/reviews` | ReviewManage | AdminLayout | ReviewManage.vue | 评论管理 |
 
 ### 路由守卫
 
@@ -405,7 +405,7 @@ const avatarColor = computed(() => {
     <el-menu-item index="/admin/halls">      影厅管理 </el-menu-item>
     <el-menu-item index="/admin/showtimes">  排片管理 </el-menu-item>
     <el-menu-item index="/admin/orders">     订单管理 </el-menu-item>
-    <el-menu-item index="/admin/users">      用户管理 </el-menu-item>
+    <el-menu-item index="/admin/reviews">     评论管理 </el-menu-item>
   </el-menu>
   <div class="sidebar-footer">
     <el-button class="logout-btn" text @click="handleLogout">退出登录</el-button>
@@ -534,6 +534,7 @@ export interface OrderDTO {
   status: "PENDING" | "PAID" | "REFUNDING" | "CANCELLED" | "COMPLETED";
   movieTitle: string; hallName: string;
   showDate: string; showTime: string; seats: string[]; remainingSeconds: number;
+  movieId: number;      // 新增
 }
 
 export const createOrder = (showtimeId, seatIds) => request.post("/orders/create", ...)
@@ -545,6 +546,47 @@ export const requestRefund = (orderId) => request.post(`/orders/${orderId}/refun
 export const getAdminOrders = () => request.get("/admin/orders")
 export const adminRefund = (orderId) => request.post(`/admin/orders/${orderId}/refund`)
 export const adminRejectRefund = (orderId) => request.post(`/admin/orders/${orderId}/reject-refund`)
+```
+
+---
+
+## 18.1 评论 API — api/review.ts
+
+```ts
+export interface ReviewDTO {
+  id: number; userId: number; movieId: number;
+  rating: number; content: string;
+  createTime: string; updateTime: string;
+  nickname: string; movieTitle: string;
+}
+
+export interface MovieRatingDTO {
+  avgRating: number;
+  totalRatings: number;
+}
+
+// 用户端接口
+export const getMovieReviews = (movieId: number, params: { page: number; pageSize: number; sort?: string }) =>
+  request.get<ApiResponse<PageResult<ReviewDTO>>>(`/movies/${movieId}/reviews`, { params })
+
+export const getMovieRating = (movieId: number) =>
+  request.get<ApiResponse<MovieRatingDTO>>(`/movies/${movieId}/rating`)
+
+export const createReview = (data: { movieId: number; rating: number; content: string }) =>
+  request.post<ApiResponse<ReviewDTO>>("/reviews", data)
+
+export const deleteReview = (reviewId: number) =>
+  request.delete<ApiResponse<void>>(`/reviews/${reviewId}`)
+
+export const getMyReviews = () =>
+  request.get<ApiResponse<ReviewDTO[]>>("/reviews/my")
+
+// 管理端接口
+export const getAdminReviews = (params: { page: number; pageSize: number; movieTitle?: string; sort?: string }) =>
+  request.get<ApiResponse<PageResult<ReviewDTO>>>("/admin/reviews", { params })
+
+export const adminDeleteReview = (reviewId: number) =>
+  request.delete<ApiResponse<void>>(`/admin/reviews/${reviewId}`)
 ```
 
 ---
@@ -605,6 +647,61 @@ const statusText = computed(() => {
 ```
 
 > **`trigger="click"`**：禁用鼠标悬停切换，只有点击指示器才切换。
+
+---
+
+## 20.1 ReviewList.vue — 电影详情页评论区
+
+**功能**：展示电影评论列表，含平均评分和评分人数、排序标签（评分最高/最低/最新）、分页评论卡片、评分星显示。
+
+```vue
+<div class="review-section">
+  <div class="rating-summary">
+    <span class="avg-rating">{{ avgRating }}</span>
+    <el-rate :model-value="avgRating / 2" :max="5" disabled show-score ... />
+    <span class="total-ratings">{{ totalRatings }} 人评分</span>
+  </div>
+  <div class="sort-tabs">
+    <el-radio-group v-model="activeSort">
+      <el-radio-button value="latest">最新</el-radio-button>
+      <el-radio-button value="rating_desc">评分最高</el-radio-button>
+      <el-radio-button value="rating_asc">评分最低</el-radio-button>
+    </el-radio-group>
+  </div>
+  <div v-for="review in reviews" class="review-card">
+    <div class="review-header">
+      <span class="reviewer">{{ review.nickname }}</span>
+      <el-rate :model-value="review.rating / 2" :max="5" disabled />
+    </div>
+    <p class="review-content">{{ review.content }}</p>
+    <span class="review-time">{{ review.createTime }}</span>
+  </div>
+  <el-pagination v-if="total > pageSize" ... />
+</div>
+```
+
+## 20.2 ReviewDialog.vue — 写/改评论弹窗
+
+**功能**：写影评和修改评论共用的弹窗组件。
+
+```vue
+<el-dialog :title="isEdit ? '修改评论' : '写影评'" v-model="visible">
+  <div class="movie-title">《{{ movieTitle }}》</div>
+  <el-rate v-model="displayRating" :max="5" allow-half show-score />
+  <el-input v-model="content" type="textarea" :maxlength="500" show-word-limit />
+  <template #footer>
+    <el-button @click="visible = false">取消</el-button>
+    <el-button type="primary" @click="submit" :loading="submitting">提交</el-button>
+  </template>
+</el-dialog>
+```
+
+**评分转换**：
+- `displayRating`（el-rate 显示值，0-5 半星）→ 提交时 ×2 → 后端存 0-10 整数
+- 编辑回填时：`displayRating = existingReview.rating / 2`
+
+**事件**：
+- `@submitted`：提交成功后 emit，父组件刷新列表
 
 ---
 
@@ -755,6 +852,10 @@ function seatClass(seat: SeatDTO) {
 
 > **LOCKED 和 SOLD 不分颜色**：对用户来说只需要能选/不能选。
 
+### ReviewList 集成
+
+MovieDetail.vue 底部包含 ReviewList 组件，显示平均评分和评论区。
+
 ### SeatDialog.vue — 弹窗式选座
 
 ```mermaid
@@ -774,6 +875,8 @@ flowchart TD
 
 **功能**：管理端电影 CRUD，支持海报上传。
 
+> 创建时间列已移除，改为显示片长(分钟)，从 Movie.runtime 字符串（如 '120分钟'）中提取数字。
+
 ### 表格列
 
 | 列 | 内容 |
@@ -785,7 +888,7 @@ flowchart TD
 | 类型 | `show-overflow-tooltip` |
 | 评分 | 居中；null 显示 `-` |
 | 状态 | `el-tag` 颜色标签 |
-| 创建时间 | 180px |
+| 片长(分钟) | 100px |
 | 操作 | 编辑 + 删除 |
 
 ### 状态标签
@@ -881,15 +984,19 @@ function beforeUpload(file: File) {
 | PAID | 查看详情、申请退款 |
 | REFUNDING | 查看详情 |
 | CANCELLED | 查看详情 |
-| COMPLETED | 查看详情 |
+| COMPLETED | 查看详情、写影评 |
+
+COMPLETED 状态的订单显示一个「写影评」按钮，点击打开 ReviewDialog 弹窗（传入 movieId 和 movieTitle），评论成功后刷新订单列表。
 
 ### 26.3 Profile.vue — 个人中心
 
 | 标签 | 内容 |
 |------|------|
 | 个人资料 | 彩色圆形头像 + 昵称 + 用户名 + 角色 |
-| 历史订单 | 完整订单列表（同 Orders.vue） |
-| 我的评论 | 占位（"评论功能即将上线"） |
+| 历史订单 | 完整订单列表（同 Orders.vue） + COMPLETED 订单有「写影评」按钮 |
+| 我的评论 | 评论列表（编辑+删除） + 历史订单中的写影评入口 |
+
+我的评论 Tab 显示用户所有评论（含电影标题、评分星、内容），支持编辑（打开 ReviewDialog 回填）和删除。历史订单 Tab 中 COMPLETED 订单有「写影评」按钮，与 Orders.vue 逻辑一致。
 
 ### 26.4 OrderManage.vue — 管理端
 
@@ -901,6 +1008,23 @@ function beforeUpload(file: File) {
 | REFUNDING | **同意退款** / **拒绝退款** |
 | CANCELLED | — |
 | COMPLETED | — |
+
+### 26.5 ReviewManage.vue — 管理端评论管理
+
+**功能**：替代原来的 UserManage 用户管理页，管理端对全站评论进行审核管理。
+
+| 列 | 内容 |
+|------|------|
+| 电影标题 | show-overflow-tooltip |
+| 用户昵称 | 显示评论者 |
+| 评分 | el-rate 显示 |
+| 评论内容 | show-overflow-tooltip |
+| 评论时间 | 显示 createTime |
+| 操作 | 删除（带确认弹窗） |
+
+**筛选**：电影标题文本输入模糊匹配（后端 LIKE 子查询搜索）。
+
+**排序**：评分正序/倒序（el-radio-group 切换）。
 
 ---
 
@@ -917,12 +1041,15 @@ frontend/
     │   │   └── showtime.ts          # ShowtimeData + 列表/日期筛选
     │   ├── auth.ts                  # 登录/注册
     │   ├── movie.ts                 # 电影列表/详情/Top5
-    │   ├── order.ts                 # 9 个订单接口
+    │   ├── order.ts                 # 9 个订单接口（OrderDTO 加 movieId）
     │   ├── request.ts               # Axios 实例 + 拦截器
+    │   ├── review.ts                # 新增（7 个接口）
     │   └── seat.ts                  # 含死代码 lockSeats/releaseSeats
     ├── components/
     │   ├── BannerCarousel.vue       # Top5 轮播
     │   ├── MovieCard.vue            # 电影卡片
+    │   ├── ReviewDialog.vue         # 新增（写/改评论弹窗）
+    │   ├── ReviewList.vue           # 新增（评论区组件）
     │   ├── SeatDialog.vue           # 简化版选座弹窗
     │   └── SeatMap.vue              # 座位图组件
     ├── layouts/
@@ -943,8 +1070,9 @@ frontend/
         │   ├── HallManage.vue       # 影厅 CRUD
         │   ├── MovieManage.vue      # 电影 CRUD + 海报上传
         │   ├── OrderManage.vue      # 订单管理+退款审批
+        │   ├── ReviewManage.vue     # 新增（评论管理）
         │   ├── ShowtimeManage.vue   # 排片 CRUD+日期筛选
-        │   └── UserManage.vue       # 用户管理（占位）
+        │   ├── UserManage.vue       # 已移除（替换为 ReviewManage）
         ├── auth/
         │   ├── Login.vue
         │   └── Register.vue

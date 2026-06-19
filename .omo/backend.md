@@ -319,6 +319,19 @@ VALUES
 | order_id | BIGINT | 订单 ID |
 | show_seat_id | BIGINT UNIQUE | 场次座位 ID，唯一约束防止重复预订 |
 
+### 评论 (review)
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| id | BIGINT PK | 自增主键 |
+| user_id | BIGINT | 用户 ID |
+| movie_id | BIGINT | 电影 ID |
+| rating | INTEGER | 评分 0-10 |
+| content | TEXT | 评论内容 |
+| create_time / update_time | DATETIME | 自动填充 |
+
+每人每电影一条评论（UPSERT 逻辑：存在则更新，不存在则新建）。
+
 ---
 
 ## 9. 统一 API 响应体 — Result.java
@@ -528,6 +541,8 @@ http
 | `/api/admin/**` 需 ADMIN | 管理端角色控制 |
 | 其余全部需认证 | 包括电影详情 |
 | 401 JSON | 未认证时返回统一 JSON 而非 403 页面 |
+
+> **评论 API 说明**：评论列表接口（`/api/movies/{movieId}/reviews`、`/api/movies/{movieId}/rating`）不在 `permitAll` 中，登录后才能查看，这是有意为之（评论列表非公开）。管理端评论接口 `/api/admin/reviews/**` 已被 `.requestMatchers("/api/admin/**").hasRole("ADMIN")` 覆盖。
 
 ---
 
@@ -1108,7 +1123,7 @@ flowchart TD
 | `markRefunding` | PAID → REFUNDING | 用户申请退款 |
 | `rejectRefund` | REFUNDING → PAID | 管理员拒绝 |
 | `cancelByShowSeatIds` | PENDING → CANCELLED | 批量取消（定时任务） |
-| `markCompleted` | PAID → COMPLETED | 场次结束自动完成 |
+| `markCompleted` | PAID → COMPLETED | 场次结束自动完成（含 runtime 计算） |
 | `findPendingBefore` | 查询 | 超时 PENDING 订单 |
 
 > **每个原子操作都是幂等的**：`WHERE status='PENDING'` 不满足 → `updated` 返回 0 → 业务层抛异常回滚。
@@ -1152,15 +1167,31 @@ flowchart TD
 @Transactional
 public int completeExpiredOrders() {
     List<Order> paidOrders = orderRepository.findByStatus("PAID");
+    LocalDateTime now = LocalDateTime.now();
+    int completed = 0;
     for (Order order : paidOrders) {
-        Showtime showtime = showtimeRepository.findById(order.getShowtimeId()).orElse(null);
+        Long showtimeId = order.getShowtimeId();
+        if (showtimeId == null) continue;
+        Showtime showtime = showtimeRepository.findById(showtimeId).orElse(null);
         if (showtime == null) continue;
-        LocalDateTime showDateTime = LocalDateTime.parse(
+
+        LocalDateTime showStart = LocalDateTime.parse(
             showtime.getShowDate() + "T" + showtime.getShowTime());
-        if (showDateTime.isBefore(now)) {
-            orderRepository.markCompleted(order.getId(), now);
+
+        Long movieId = showtime.getMovieId();
+        if (movieId == null) continue;
+        int runtimeMinutes = movieRepository.findById(movieId)
+            .map(Movie::getRuntime)
+            .map(r -> { java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\d+").matcher(r); return m.find() ? Integer.parseInt(m.group()) : 0; })
+            .orElse(0);
+
+        LocalDateTime showEnd = showStart.plusMinutes(runtimeMinutes + 10);
+        if (showEnd.isBefore(now)) {
+            int updated = orderRepository.markCompleted(order.getId(), now);
+            if (updated > 0) completed++;
         }
     }
+    return completed;
 }
 ```
 
@@ -1177,6 +1208,7 @@ public class OrderDTO {
     private LocalDateTime createTime;
     // 展示字段（Service 层填充）
     private String movieTitle, hallName, showDate, showTime;
+    private Long movieId;                 // 新增，供评论功能使用
     private List<String> seats;          // ["A3", "A4"]
     private int remainingSeconds;        // PENDING 剩余支付秒数
 }
@@ -1216,6 +1248,86 @@ public record PayResult(String status, String message) {
 
 ---
 
+## 23. 评论模块 — Review
+
+### 23.1 Review Entity
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| id | Long | 自增主键 |
+| userId | Long | 用户 ID |
+| movieId | Long | 电影 ID |
+| rating | Integer | 评分 0-10（前端 5 星 half-star → ×2） |
+| content | String | 评论内容（500 字） |
+| createTime / updateTime | LocalDateTime | 自动填充 |
+
+### 23.2 ReviewRepository
+
+| 方法 | 说明 |
+|------|------|
+| `findByUserIdAndMovieId` | 查用户对某电影的评论（UPSERT 用） |
+| `findByMovieIdOrderByCreateTimeDesc` | 电影详情页评论列表 |
+| `findByUserIdOrderByCreateTimeDesc` | 用户的评论列表 |
+| `findAvgRatingByMovieId` | 电影平均评分聚合 |
+| `findByMovieTitleContaining` | 管理端按电影标题模糊搜索（子查询） |
+
+### 23.3 ReviewService
+
+**核心方法**：
+
+| 方法 | 说明 |
+|------|------|
+| `getMovieReviews(movieId, page, pageSize, sort)` | 电影详情页评论列表（分页+排序：评分升降序/时间） |
+| `getMovieRating(movieId)` | 平均评分+评分人数 |
+| `createReview(userId, request)` | UPSERT：校验 COMPLETED 订单 → 存在则更新/不存在则新建 |
+| `deleteReview(userId, reviewId)` | 用户删除自己的评论 |
+| `getMyReviews(userId)` | 我的评论列表（填充 movieTitle） |
+| `adminListReviews(page, pageSize, movieTitle, sort)` | 管理端全站评论列表 |
+| `adminDeleteReview(reviewId)` | 管理端删除任意评论 |
+
+**UPSERT 逻辑**：先查 `findByUserIdAndMovieId`，有则更新 rating/content/updateTime，无则新建。
+
+**COMPLETED 校验**：通过 `orderRepository.findByUserIdAndStatus(userId, "COMPLETED")` 获取用户已完成订单 → 取关联场次的 movieId 列表 → 校验目标 movieId 在其中。
+
+### 23.4 ReviewController（用户端）
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | `/api/movies/{movieId}/reviews` | 电影评论列表（分页+排序） |
+| GET | `/api/movies/{movieId}/rating` | 电影平均评分 |
+| POST | `/api/reviews` | 创建/修改评论（UPSERT） |
+| DELETE | `/api/reviews/{id}` | 删除评论 |
+| GET | `/api/reviews/my` | 我的评论列表 |
+
+### 23.5 AdminReviewController
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | `/api/admin/reviews` | 全站评论列表（参数：movieTitle 模糊搜索，sort 排序） |
+| DELETE | `/api/admin/reviews/{id}` | 删除任意评论 |
+
+### 23.6 评分规则
+
+- 后端存 0-10 整数
+- 前端 el-rate 显示为 5 星（`:max="5"`），支持半星（`allow-half`）
+- 分值转换：`displayRating = dbRating / 2`，提交时 `dbRating = displayRating * 2`
+- RatingDTO 格式：`{ avgRating: double, totalRatings: long }`
+
+### 23.7 ReviewDTO
+
+```java
+public class ReviewDTO {
+    private Long id, userId, movieId;
+    private Integer rating;
+    private String content;
+    private LocalDateTime createTime, updateTime;
+    private String nickname;      // Service 层填充
+    private String movieTitle;    // Service 层填充
+}
+```
+
+---
+
 ## 24. 定时清理任务
 
 ```java
@@ -1229,7 +1341,7 @@ public class SeatLockCleanupTask {
         seatService.releaseExpiredLocks();
         // 2. 取消超时 PENDING 订单 + 删除 order_item
         orderService.cancelExpiredOrders();
-        // 3. 标记场次已结束的 PAID 订单为 COMPLETED
+        // 3. 标记场次已结束的 PAID 订单为 COMPLETED（含 runtime 计算）
         orderService.completeExpiredOrders();
     }
 }
@@ -1296,6 +1408,7 @@ backend/
     │   └── WebConfig.java                # 海报静态资源映射
     ├── controller/
     │   ├── admin/
+    │   │   ├── AdminReviewController.java # 新增
     │   │   ├── HallController.java
     │   │   ├── MovieController.java      # bean: adminMovieController
     │   │   ├── OrderController.java      # bean: adminOrderController
@@ -1304,9 +1417,11 @@ backend/
     │   ├── AuthController.java
     │   ├── MovieController.java
     │   ├── OrderController.java          # 用户端 6 个端点
+    │   ├── ReviewController.java         # 新增
     │   └── SeatController.java
     ├── dto/
     │   ├── request/
+    │   │   ├── CreateReviewRequest.java  # 新增
     │   │   ├── HallRequest.java
     │   │   ├── LoginRequest.java
     │   │   ├── MovieRequest.java         # 新增电影 DTO
@@ -1316,7 +1431,9 @@ backend/
     │       ├── HallDTO.java
     │       ├── LoginResponse.java
     │       ├── MovieDTO.java
-    │       ├── OrderDTO.java             # 含 remainingSeconds, seats
+    │       ├── MovieRatingDTO.java       # 新增
+    │       ├── OrderDTO.java             # 含 remainingSeconds, seats, movieId
+    │       ├── ReviewDTO.java            # 新增
     │       ├── SeatDTO.java
     │       └── ShowtimeDTO.java
     ├── entity/
@@ -1324,6 +1441,7 @@ backend/
     │   ├── Movie.java
     │   ├── Order.java                    # 5 状态
     │   ├── OrderItem.java                # UNIQUE show_seat_id
+    │   ├── Review.java                   # 新增
     │   ├── Seat.java
     │   ├── ShowSeat.java                 # 3 状态机
     │   ├── Showtime.java
@@ -1335,7 +1453,8 @@ backend/
     │   ├── HallRepository.java
     │   ├── MovieRepository.java          # 新增 findAllByOrderByCreateTimeDesc
     │   ├── OrderItemRepository.java
-    │   ├── OrderRepository.java          # 8 个原子操作
+    │   ├── OrderRepository.java          # 8 个原子操作 + markCompleted（含 runtime）
+    │   ├── ReviewRepository.java         # 新增
     │   ├── SeatRepository.java
     │   ├── ShowSeatRepository.java       # 6 个原子操作
     │   ├── ShowtimeRepository.java
@@ -1347,8 +1466,9 @@ backend/
     │   ├── AuthService.java
     │   ├── HallService.java
     │   ├── MovieService.java             # 含 CRUD
-    │   ├── OrderService.java             # 三段式 TCC + COMPLETED
+    │   ├── OrderService.java             # 三段式 TCC + COMPLETED（含 runtime）
     │   ├── PaymentService.java           # 仅剩 mockPay()
+    │   ├── ReviewService.java            # 新增
     │   ├── SeatService.java
     │   └── ShowtimeService.java
     └── task/

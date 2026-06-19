@@ -69,7 +69,7 @@ B --> E[管理端 /admin 及其子路由]
 | `/admin/halls` | HallManage | AdminLayout | HallManage.vue | 影厅管理 |
 | `/admin/showtimes` | ShowtimeManage | AdminLayout | ShowtimeManage.vue | 排片管理 |
 | `/admin/orders` | OrderManage | AdminLayout | OrderManage.vue | 订单管理 |
-| `/admin/users` | UserManage | AdminLayout | UserManage.vue | 用户管理 |
+| `/admin/reviews` | ReviewManage | AdminLayout | ReviewManage.vue | 评论管理 |
 
 ### 路由守卫（导航守卫）
 
@@ -477,7 +477,7 @@ const avatarColor = computed(() => {
     <el-menu-item index="/admin/halls">       影厅管理 </el-menu-item>
     <el-menu-item index="/admin/showtimes">   排片管理 </el-menu-item>
     <el-menu-item index="/admin/orders">      订单管理 </el-menu-item>
-    <el-menu-item index="/admin/users">       用户管理 </el-menu-item>
+    <el-menu-item index="/admin/reviews">      评论管理 </el-menu-item>
   </el-menu>
   <!-- 退出按钮固定在左下角 -->
   <div class="sidebar-footer">

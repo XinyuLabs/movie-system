@@ -1,6 +1,7 @@
 package com.movie.system.repository;
 
 import com.movie.system.entity.Order;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -78,5 +79,29 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
            "WHERE o.id = :id AND o.status = 'PAID'")
     int markCompleted(@Param("id") Long id, @Param("now") LocalDateTime now);
 
-       List<Order> findAllByOrderByCreateTimeDesc();
+        List<Order> findAllByOrderByCreateTimeDesc();
+
+    /** 总收入（PAID + COMPLETED 订单） */
+    @Query("SELECT COALESCE(SUM(o.totalPrice), 0) FROM Order o WHERE o.status IN ('PAID', 'COMPLETED')")
+    Double totalRevenue();
+
+    /** 按状态统计订单数 */
+    @Query("SELECT o.status, COUNT(o) FROM Order o GROUP BY o.status")
+    List<Object[]> countByStatus();
+
+    /** 每日票房（指定日期范围，按 paidAt 聚合） */
+    @Query("SELECT FUNCTION('DATE', o.paidAt), COALESCE(SUM(o.totalPrice), 0) FROM Order o WHERE o.status IN ('PAID', 'COMPLETED') AND o.paidAt BETWEEN :start AND :end GROUP BY FUNCTION('DATE', o.paidAt) ORDER BY FUNCTION('DATE', o.paidAt)")
+    List<Object[]> dailyRevenue(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
+
+    /** COMPLETED 订单总数 */
+    @Query("SELECT COUNT(o) FROM Order o WHERE o.status = 'COMPLETED'")
+    long countCompleted();
+
+    /** 每日新增 COMPLETED 订单数（按 createTime 聚合） */
+    @Query("SELECT FUNCTION('DATE', o.createTime), COUNT(o) FROM Order o WHERE o.status = 'COMPLETED' AND o.createTime BETWEEN :start AND :end GROUP BY FUNCTION('DATE', o.createTime) ORDER BY FUNCTION('DATE', o.createTime)")
+    List<Object[]> dailyOrders(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
+
+    /** 票房 Top 10（通过场次关联到电影） */
+    @Query("SELECT s.movieId, SUM(o.totalPrice) FROM Order o JOIN Showtime s ON o.showtimeId = s.id WHERE o.status IN ('PAID', 'COMPLETED') GROUP BY s.movieId ORDER BY SUM(o.totalPrice) DESC")
+    List<Object[]> boxOfficeTop(Pageable pageable);
 }
