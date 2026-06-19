@@ -9,7 +9,6 @@
 | **前端** | Vue 3 + TypeScript + Vite 8 + Element Plus + Pinia + Vue Router 4 |
 | **后端** | Spring Boot 3.5 + Spring Security + JPA / Hibernate + SQLite |
 | **爬虫** | Python 3.13 + Playwright + BeautifulSoup（豆瓣 Top 250） |
-| **测试** | pytest + Playwright（E2E） |
 
 ## 功能概览
 
@@ -110,12 +109,7 @@ movie-system/
 │   ├── main.py                # 爬虫入口
 │   ├── spider.py              # Playwright 浏览器控制
 │   ├── parser.py              # HTML 解析
-│   └── import_movies.py       # 数据导入脚本
-└── tests/                     # E2E 测试
-    ├── conftest.py
-    ├── test_admin_login.py
-    ├── test_hall_manage.py
-    └── test_showtime_manage.py
+│       └── import_movies.py       # 数据导入脚本
 ```
 
 ## API 概览
@@ -167,13 +161,4 @@ python main.py                    # 抓取豆瓣 Top 250
 python import_movies.py           # 导入数据到数据库
 ```
 
-## 运行测试
 
-```bash
-cd tests
-pip install -r requirements.txt
-python -m playwright install msedge
-pytest -v
-```
-
-测试使用真实浏览器，需确保后端 (`:8080`) 和前端 (`:5173`) 均已启动。

@@ -1,2 +1,0 @@
-playwright>=1.60
-pytest>=9.0
