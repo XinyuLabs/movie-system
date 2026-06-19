@@ -44,12 +44,19 @@ __pycache__/
 # ─── Scraper Output ──────────────────────
 scraper/output/
 
-# ─── OpenCode ─────────────────────────────
-.omo/evidence/*.txt
-.omo/evidence/*.png
-.omo/evidence/*.jpg
-.omo/tmp/
-.omo/run-continuation/
+# ─── OpenCode / 辅助开发工具 ─────────────
+.omo/
+.opencode/
 
 # ─── CodeGraph ────────────────────────────
 .codegraph/
+
+# ─── 日志 ────────────────────────────────────
+backend/logs/
+
+# ─── Python 虚拟环境 ─────────────────────
+.venv/
+venv/
+
+# ─── 前端缓存 ──────────────────────────────
+frontend/node_modules/.cache/
