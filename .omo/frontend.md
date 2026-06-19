@@ -67,6 +67,7 @@ flowchart LR
 | `/admin/showtimes` | ShowtimeManage | AdminLayout | ShowtimeManage.vue | 排片管理 |
 | `/admin/orders` | OrderManage | AdminLayout | OrderManage.vue | 订单管理 |
 | `/admin/reviews` | ReviewManage | AdminLayout | ReviewManage.vue | 评论管理 |
+| `/admin/users` | UserManage | AdminLayout | UserManage.vue | 用户管理 |
 
 ### 路由守卫
 
@@ -406,6 +407,7 @@ const avatarColor = computed(() => {
     <el-menu-item index="/admin/showtimes">  排片管理 </el-menu-item>
     <el-menu-item index="/admin/orders">     订单管理 </el-menu-item>
     <el-menu-item index="/admin/reviews">     评论管理 </el-menu-item>
+    <el-menu-item index="/admin/users">      用户管理 </el-menu-item>
   </el-menu>
   <div class="sidebar-footer">
     <el-button class="logout-btn" text @click="handleLogout">退出登录</el-button>
@@ -422,9 +424,9 @@ flowchart TD
         MAIN[主区域 router-view]
     end
     subgraph SIDEBAR_CONTENT
-        LOGO[logo]
-        MENU[6 个菜单项 flex: 1]
-        FOOTER[退出登录 flex-shrink: 0]
+    LOGO[logo]
+    MENU[7 个菜单项 flex: 1]
+    FOOTER[退出登录 flex-shrink: 0]
     end
     SIDEBAR --> LOGO & MENU & FOOTER
 ```
@@ -996,6 +998,10 @@ COMPLETED 状态的订单显示一个「写影评」按钮，点击打开 Review
 | 历史订单 | 完整订单列表（同 Orders.vue） + COMPLETED 订单有「写影评」按钮 |
 | 我的评论 | 评论列表（编辑+删除） + 历史订单中的写影评入口 |
 
+**用户管理新增功能**：
+- 昵称 inline 编辑：点击编辑按钮 → 输入框 + 保存/取消 → 同步更新 authStore
+- 修改密码：弹窗输入旧密码 + 新密码 + 确认新密码 → 成功后自动退出并跳转登录页
+
 我的评论 Tab 显示用户所有评论（含电影标题、评分星、内容），支持编辑（打开 ReviewDialog 回填）和删除。历史订单 Tab 中 COMPLETED 订单有「写影评」按钮，与 Orders.vue 逻辑一致。
 
 ### 26.4 OrderManage.vue — 管理端
@@ -1024,6 +1030,21 @@ COMPLETED 状态的订单显示一个「写影评」按钮，点击打开 Review
 
 **筛选**：电影标题文本输入模糊匹配（后端 LIKE 子查询搜索）。
 
+### 26.6 UserManage.vue — 管理端用户管理
+
+| 列 | 内容 |
+|------|------|
+| 用户名 | show-overflow-tooltip |
+| 昵称 | show-overflow-tooltip |
+| 角色 | `el-tag` 颜色标签（管理员红色 / 用户蓝色） |
+| 注册时间 | `YYYY-MM-DD HH:mm` 格式 |
+| 订单数 | 已完成订单数，居中对齐 |
+| 操作 | 重置密码（带确认弹窗） |
+
+**搜索**：输入框模糊搜索用户名/昵称，回车或点击搜索按钮触发。
+
+**重置密码**：确认弹窗 → 调用 `PUT /api/admin/users/{id}/reset-password` → 密码重置为 `123456`。
+
 **排序**：评分正序/倒序（el-radio-group 切换）。
 
 ---
@@ -1038,13 +1059,15 @@ frontend/
     │   │   ├── hall.ts              # HallData + CRUD
     │   │   ├── movie.ts             # MovieData + CRUD
     │   │   ├── order.ts             # 管理端订单 API（复用OrderDTO）
-    │   │   └── showtime.ts          # ShowtimeData + 列表/日期筛选
+    │   │   ├── showtime.ts          # ShowtimeData + 列表/日期筛选
+    │   │   └── user.ts             # 新增（用户列表+重置密码）
     │   ├── auth.ts                  # 登录/注册
     │   ├── movie.ts                 # 电影列表/详情/Top5
     │   ├── order.ts                 # 9 个订单接口（OrderDTO 加 movieId）
     │   ├── request.ts               # Axios 实例 + 拦截器
     │   ├── review.ts                # 新增（7 个接口）
-    │   └── seat.ts                  # 含死代码 lockSeats/releaseSeats
+    │   ├── seat.ts                  # 含死代码 lockSeats/releaseSeats
+    │   └── user.ts                  # 新增（修改昵称+修改密码）
     ├── components/
     │   ├── BannerCarousel.vue       # Top5 轮播
     │   ├── MovieCard.vue            # 电影卡片
@@ -1072,7 +1095,7 @@ frontend/
         │   ├── OrderManage.vue      # 订单管理+退款审批
         │   ├── ReviewManage.vue     # 新增（评论管理）
         │   ├── ShowtimeManage.vue   # 排片 CRUD+日期筛选
-        │   ├── UserManage.vue       # 已移除（替换为 ReviewManage）
+        │   ├── UserManage.vue       # 用户管理（搜索/重置密码）
         ├── auth/
         │   ├── Login.vue
         │   └── Register.vue

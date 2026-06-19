@@ -1412,21 +1412,25 @@ backend/
     │   │   ├── HallController.java
     │   │   ├── MovieController.java      # bean: adminMovieController
     │   │   ├── OrderController.java      # bean: adminOrderController
+    │   │   ├── AdminUserController.java  # 新增（用户管理）
     │   │   ├── PosterController.java
     │   │   └── ShowtimeController.java
     │   ├── AuthController.java
     │   ├── MovieController.java
     │   ├── OrderController.java          # 用户端 6 个端点
     │   ├── ReviewController.java         # 新增
-    │   └── SeatController.java
+    │   ├── SeatController.java
+    │   └── UserController.java           # 新增（修改昵称+密码）
     ├── dto/
     │   ├── request/
+    │   │   ├── ChangePasswordRequest.java # 新增（修改密码）
     │   │   ├── CreateReviewRequest.java  # 新增
     │   │   ├── HallRequest.java
     │   │   ├── LoginRequest.java
     │   │   ├── MovieRequest.java         # 新增电影 DTO
     │   │   ├── RegisterRequest.java
-    │   │   └── ShowtimeRequest.java
+    │   │   ├── ShowtimeRequest.java
+    │   │   └── UpdateProfileRequest.java # 新增（修改昵称）
     │   └── response/
     │       ├── HallDTO.java
     │       ├── LoginResponse.java
@@ -1435,7 +1439,8 @@ backend/
     │       ├── OrderDTO.java             # 含 remainingSeconds, seats, movieId
     │       ├── ReviewDTO.java            # 新增
     │       ├── SeatDTO.java
-    │       └── ShowtimeDTO.java
+    │       ├── ShowtimeDTO.java
+    │       └── UserDTO.java              # 新增（含订单数）
     ├── entity/
     │   ├── Hall.java
     │   ├── Movie.java
@@ -1458,7 +1463,7 @@ backend/
     │   ├── SeatRepository.java
     │   ├── ShowSeatRepository.java       # 6 个原子操作
     │   ├── ShowtimeRepository.java
-    │   └── UserRepository.java
+    │   └── UserRepository.java           # +2: 模糊搜索分页 + 按创建时间降序
     ├── security/
     │   ├── JwtAuthFilter.java
     │   └── JwtUtil.java
@@ -1470,14 +1475,74 @@ backend/
     │   ├── PaymentService.java           # 仅剩 mockPay()
     │   ├── ReviewService.java            # 新增
     │   ├── SeatService.java
-    │   └── ShowtimeService.java
+    │   ├── ShowtimeService.java
+    │   └── UserService.java              # 新增（用户列表+重置密码+修改资料）
     └── task/
         └── SeatLockCleanupTask.java      # 30s 定时，3 步清理
 ```
 
 ---
 
-## 27. 常见问题
+## 27. 用户管理模块
+
+### 27.1 管理端 — AdminUserController
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | `/api/admin/users` | 用户列表分页（keyword 模糊搜索用户名/昵称） |
+| PUT | `/api/admin/users/{id}/reset-password` | 重置密码为 `123456` |
+
+**UserDTO**：
+
+```java
+public class UserDTO {
+    private Long id, username, nickname, role, createTime;
+    private long orderCount;   // COMPLETED 订单数
+}
+```
+
+**UserRepository 新增查询**：
+
+```java
+Page<User> findAllByOrderByCreateTimeDesc(Pageable pageable);                           // 最新在前
+Page<User> findByUsernameContainingOrNicknameContaining(String username, String nickname, Pageable pageable); // 模糊搜索
+```
+
+**UserService.listUsers**：传入 keyword 时走模糊搜索分页，否则全量按创建时间降序。每个用户附带已完成订单数（`orderRepository.countByUserIdAndStatus(id, "COMPLETED")`）。
+
+### 27.2 用户端 — UserController
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| PUT | `/api/user/profile` | 修改昵称（`@Valid UpdateProfileRequest`） |
+| PUT | `/api/user/password` | 修改密码（需旧密码校验 + 新密码确认一致性） |
+
+**UpdateProfileRequest**：
+
+```java
+public class UpdateProfileRequest {
+    @NotBlank @Size(max = 50) public String nickname;
+}
+```
+
+**ChangePasswordRequest**：
+
+```java
+public class ChangePasswordRequest {
+    @NotBlank public String oldPassword;
+    @NotBlank @Size(min = 6, max = 50) public String newPassword;
+    @NotBlank public String confirmPassword;
+}
+```
+
+### 27.3 安全
+
+- `GET /api/admin/users` + `PUT /api/admin/users/{id}/reset-password` 被 `SecurityConfig` 的 `.requestMatchers("/api/admin/**").hasRole("ADMIN")` 覆盖
+- `PUT /api/user/profile` + `PUT /api/user/password` 被 `.anyRequest().authenticated()` 覆盖（需登录，不限角色）
+
+---
+
+## 28. 常见问题
 
 | 问题 | 排查 |
 |------|------|
