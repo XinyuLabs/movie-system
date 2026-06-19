@@ -12,7 +12,15 @@
 					<div class="info-section">
 						<div class="info-row">
 							<span class="label">昵称</span>
-							<span class="value">{{ authStore.user?.nickname || '-' }}</span>
+							<span v-if="!editingNickname" class="value">
+								{{ authStore.user?.nickname || '-' }}
+								<el-button text size="small" @click="startEditNickname" style="margin-left: 8px">编辑</el-button>
+							</span>
+							<span v-else class="value edit-nickname-row">
+								<el-input v-model="nicknameInput" size="small" style="width: 180px" />
+								<el-button type="primary" size="small" @click="saveNickname">保存</el-button>
+								<el-button size="small" @click="cancelEditNickname">取消</el-button>
+							</span>
 						</div>
 						<div class="info-row">
 							<span class="label">用户名</span>
@@ -25,6 +33,9 @@
 							</el-tag>
 						</div>
 					</div>
+				</div>
+				<div style="margin-top: 16px">
+					<el-button type="default" @click="openPasswordDialog">修改密码</el-button>
 				</div>
 			</el-tab-pane>
 
@@ -162,6 +173,25 @@
 			/>
 		</el-tab-pane>
 		</el-tabs>
+
+		<!-- 修改密码弹窗 -->
+		<el-dialog v-model="passwordDialogVisible" title="修改密码" width="400px">
+			<el-form label-width="100px">
+				<el-form-item label="旧密码">
+					<el-input v-model="passwordForm.oldPassword" type="password" show-password />
+				</el-form-item>
+				<el-form-item label="新密码">
+					<el-input v-model="passwordForm.newPassword" type="password" show-password />
+				</el-form-item>
+				<el-form-item label="确认密码">
+					<el-input v-model="passwordForm.confirmPassword" type="password" show-password />
+				</el-form-item>
+			</el-form>
+			<template #footer>
+				<el-button @click="passwordDialogVisible = false">取消</el-button>
+				<el-button type="primary" @click="submitPassword">确认</el-button>
+			</template>
+		</el-dialog>
 	</div>
 </template>
 
@@ -170,6 +200,7 @@ import { ref, computed, onMounted, watch } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { useAuthStore } from "@/stores/auth";
+import { updateProfile, changePassword } from "@/api/user";
 import { getMyOrders, cancelOrder, requestRefund } from "@/api/order";
 import { getMyReviews, deleteMyReview } from "@/api/review";
 import type { OrderDTO } from "@/api/order";
@@ -208,6 +239,70 @@ const avatarColor = computed(() => {
 	}
 	return avatarColors[Math.abs(hash) % avatarColors.length];
 });
+
+// 昵称编辑
+const editingNickname = ref(false);
+const nicknameInput = ref("");
+
+function startEditNickname() {
+	nicknameInput.value = authStore.user?.nickname || "";
+	editingNickname.value = true;
+}
+
+async function saveNickname() {
+	if (!nicknameInput.value.trim()) {
+		ElMessage.warning("昵称不能为空");
+		return;
+	}
+	try {
+		await updateProfile({ nickname: nicknameInput.value.trim() });
+		if (authStore.user) {
+			authStore.user.nickname = nicknameInput.value.trim();
+		}
+		editingNickname.value = false;
+		ElMessage.success("昵称已更新");
+	} catch (err: any) {
+		ElMessage.error(err.response?.data?.message || "更新失败");
+	}
+}
+
+function cancelEditNickname() {
+	editingNickname.value = false;
+}
+
+// 修改密码
+const passwordDialogVisible = ref(false);
+const passwordForm = ref({ oldPassword: "", newPassword: "", confirmPassword: "" });
+
+function openPasswordDialog() {
+	passwordForm.value = { oldPassword: "", newPassword: "", confirmPassword: "" };
+	passwordDialogVisible.value = true;
+}
+
+async function submitPassword() {
+	const form = passwordForm.value;
+	if (!form.oldPassword || !form.newPassword || !form.confirmPassword) {
+		ElMessage.warning("请填写完整");
+		return;
+	}
+	if (form.newPassword.length < 6) {
+		ElMessage.warning("密码长度至少6位");
+		return;
+	}
+	if (form.newPassword !== form.confirmPassword) {
+		ElMessage.warning("两次输入的密码不一致");
+		return;
+	}
+	try {
+		await changePassword(form);
+		passwordDialogVisible.value = false;
+		ElMessage.success("密码已修改，请重新登录");
+		authStore.logout();
+		router.push("/login");
+	} catch (err: any) {
+		ElMessage.error(err.response?.data?.message || "修改失败");
+	}
+}
 
 // 历史订单
 const loading = ref(false);
@@ -378,6 +473,12 @@ function openReviewDialog(order: OrderDTO) {
 .info-row .value {
 	color: var(--text-primary);
 	font-weight: 500;
+}
+
+.edit-nickname-row {
+	display: flex;
+	align-items: center;
+	gap: 8px;
 }
 
 /* ── 订单列表 ── */

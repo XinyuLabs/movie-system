@@ -88,6 +88,11 @@ const router = createRouter({
           name: 'ReviewManage',
           component: () => import('@/views/admin/ReviewManage.vue'),
         },
+        {
+          path: 'users',
+          name: 'UserManage',
+          component: () => import('@/views/admin/UserManage.vue'),
+        },
       ],
     },
   ],
