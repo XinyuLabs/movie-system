@@ -81,16 +81,16 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 
         List<Order> findAllByOrderByCreateTimeDesc();
 
-    /** 总收入（PAID + COMPLETED 订单） */
-    @Query("SELECT COALESCE(SUM(o.totalPrice), 0) FROM Order o WHERE o.status IN ('PAID', 'COMPLETED')")
+    /** 总收入（仅 COMPLETED 订单） */
+    @Query("SELECT COALESCE(SUM(o.totalPrice), 0) FROM Order o WHERE o.status = 'COMPLETED'")
     Double totalRevenue();
 
     /** 按状态统计订单数 */
     @Query("SELECT o.status, COUNT(o) FROM Order o GROUP BY o.status")
     List<Object[]> countByStatus();
 
-    /** 每日票房（指定日期范围，按 paidAt 聚合） */
-    @Query("SELECT FUNCTION('DATE', o.paidAt), COALESCE(SUM(o.totalPrice), 0) FROM Order o WHERE o.status IN ('PAID', 'COMPLETED') AND o.paidAt BETWEEN :start AND :end GROUP BY FUNCTION('DATE', o.paidAt) ORDER BY FUNCTION('DATE', o.paidAt)")
+    /** 每日票房（仅 COMPLETED，按 paidAt 聚合） */
+    @Query("SELECT FUNCTION('DATE', o.paidAt), COALESCE(SUM(o.totalPrice), 0) FROM Order o WHERE o.status = 'COMPLETED' AND o.paidAt BETWEEN :start AND :end GROUP BY FUNCTION('DATE', o.paidAt) ORDER BY FUNCTION('DATE', o.paidAt)")
     List<Object[]> dailyRevenue(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
 
     /** COMPLETED 订单总数 */
@@ -101,7 +101,7 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     @Query("SELECT FUNCTION('DATE', o.createTime), COUNT(o) FROM Order o WHERE o.status = 'COMPLETED' AND o.createTime BETWEEN :start AND :end GROUP BY FUNCTION('DATE', o.createTime) ORDER BY FUNCTION('DATE', o.createTime)")
     List<Object[]> dailyOrders(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
 
-    /** 票房 Top 10（通过场次关联到电影） */
-    @Query("SELECT s.movieId, SUM(o.totalPrice) FROM Order o JOIN Showtime s ON o.showtimeId = s.id WHERE o.status IN ('PAID', 'COMPLETED') GROUP BY s.movieId ORDER BY SUM(o.totalPrice) DESC")
+    /** 票房 Top 10（仅 COMPLETED） */
+    @Query("SELECT s.movieId, SUM(o.totalPrice) FROM Order o JOIN Showtime s ON o.showtimeId = s.id WHERE o.status = 'COMPLETED' GROUP BY s.movieId ORDER BY SUM(o.totalPrice) DESC")
     List<Object[]> boxOfficeTop(Pageable pageable);
 }
