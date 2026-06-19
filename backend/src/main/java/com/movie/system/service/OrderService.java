@@ -36,7 +36,8 @@ public class OrderService {
     private final PaymentService paymentService;
 
     /** 自注入：解决 @Transactional 内部调用不生效的问题 */
-    @Lazy @Autowired
+    @Lazy
+    @Autowired
     private OrderService self;
 
     // ==================== 创建订单（锁座 + 下单 原子操作） ====================
@@ -49,6 +50,7 @@ public class OrderService {
     public OrderDTO createOrder(Long userId, Long showtimeId, List<Long> seatIds) {
         Objects.requireNonNull(userId, "用户ID不能为空");
         Objects.requireNonNull(showtimeId, "场次ID不能为空");
+        Objects.requireNonNull(seatIds, "座位ID列表不能为空");
 
         // Step 1: 原子锁定座位（AVAILABLE → LOCKED）
         LocalDateTime now = LocalDateTime.now();
@@ -84,7 +86,7 @@ public class OrderService {
             item.setPrice(showtime.getPrice());
             return item;
         }).collect(Collectors.toList());
-        orderItemRepository.saveAll(items);
+        orderItemRepository.saveAll(Objects.requireNonNull(items, "订单项列表不能为空"));
 
         return toDTO(order);
     }
@@ -106,20 +108,23 @@ public class OrderService {
         }
 
         // Phase 2: 校验座位是否仍被当前用户锁定且未过期
-        List<OrderItem> items = orderItemRepository.findByOrderId(orderId);
-        Iterable<Long> showSeatIds = items.stream().map(OrderItem::getShowSeatId).toList();
-        List<ShowSeat> seats = showSeatRepository.findAllById(showSeatIds);
+        List<OrderItem> items = Objects.requireNonNull(
+                orderItemRepository.findByOrderId(orderId), "订单项数据异常");
+        List<Long> showSeatIds = items.stream().map(OrderItem::getShowSeatId).toList();
+        List<ShowSeat> seats = showSeatRepository.findAllById(
+                Objects.requireNonNull(showSeatIds, "座位ID列表不能为空"));
 
         for (ShowSeat seat : seats) {
             if (!"LOCKED".equals(seat.getStatus()) || !userId.equals(seat.getLockedBy())) {
                 return PayResult.failure("座位状态已变更，请重新选座");
             }
-            // 加 N 秒缓冲，防止时钟偏差
+            // 在到期前 N 秒截止支付，防止和定时任务（lockedAt + 10min 清理）冲突
+            // 注：此时座位锁定并未释放，纯属支付窗口关闭
             LocalDateTime deadline = seat.getLockedAt()
                     .plusMinutes(LOCK_DURATION_MINUTES)
-                    .plusSeconds(EXPIRY_BUFFER_SECONDS);
+                    .minusSeconds(EXPIRY_BUFFER_SECONDS);
             if (deadline.isBefore(LocalDateTime.now())) {
-                return PayResult.failure("座位已过期，请重新选座");
+                return PayResult.failure("支付已超时，请重新选座");
             }
         }
 
@@ -140,6 +145,10 @@ public class OrderService {
      */
     @Transactional
     public PayResult confirmPayment(Long orderId, Long userId, Long showtimeId, List<Long> seatIds) {
+        Objects.requireNonNull(orderId, "订单ID不能为空");
+        Objects.requireNonNull(userId, "用户ID不能为空");
+        Objects.requireNonNull(showtimeId, "场次ID不能为空");
+        Objects.requireNonNull(seatIds, "座位ID列表不能为空");
         LocalDateTime now = LocalDateTime.now();
 
         // 原子标记座位：LOCKED → SOLD
@@ -186,7 +195,8 @@ public class OrderService {
         // 获取关联的 ShowSeat
         List<OrderItem> items = orderItemRepository.findByOrderId(orderId);
         List<Long> showSeats = items.stream().map(OrderItem::getShowSeatId).toList();
-        List<ShowSeat> seats = showSeatRepository.findAllById(showSeats);
+        List<ShowSeat> seats = showSeatRepository.findAllById(
+                Objects.requireNonNull(showSeats, "座位ID列表不能为空"));
 
         // 释放座位（LOCKED → AVAILABLE）
         for (ShowSeat seat : seats) {
@@ -249,7 +259,8 @@ public class OrderService {
         // 释放座位（SOLD → AVAILABLE）
         List<OrderItem> items = orderItemRepository.findByOrderId(orderId);
         List<Long> showSeatIds = items.stream().map(OrderItem::getShowSeatId).toList();
-        List<ShowSeat> seats = showSeatRepository.findAllById(showSeatIds);
+        List<ShowSeat> seats = showSeatRepository.findAllById(
+                Objects.requireNonNull(showSeatIds, "座位ID列表不能为空"));
         List<Long> seatIds = seats.stream().map(ShowSeat::getSeatId).toList();
         showSeatRepository.batchReleaseSold(order.getShowtimeId(), seatIds);
 
@@ -313,6 +324,37 @@ public class OrderService {
     // ==================== 定时任务 ====================
 
     /**
+     * 定时任务：标记场次已结束的 PAID 订单为 COMPLETED。
+     * 查询所有 PAID 订单，若其场次时间已过则标记完成（供后续评论功能使用）。
+     */
+    @Transactional
+    public int completeExpiredOrders() {
+        LocalDateTime now = LocalDateTime.now();
+        List<Order> paidOrders = orderRepository.findByStatus("PAID");
+        int completed = 0;
+
+        for (Order order : paidOrders) {
+            Long showtimeId = Objects.requireNonNull(order.getShowtimeId(), "订单场次ID不能为空");
+            Showtime showtime = showtimeRepository.findById(showtimeId).orElse(null);
+            if (showtime == null)
+                continue;
+
+            // showDate = "2026-06-19", showTime = "14:30"
+            LocalDateTime showDateTime = LocalDateTime.parse(
+                    showtime.getShowDate() + "T" + showtime.getShowTime());
+
+            if (showDateTime.isBefore(now)) {
+                int updated = orderRepository.markCompleted(order.getId(), now);
+                if (updated > 0) {
+                    completed++;
+                    log.info("订单 {} 场次已结束，标记为 COMPLETED", order.getOrderNo());
+                }
+            }
+        }
+        return completed;
+    }
+
+    /**
      * 定时任务：取消超时 PENDING 订单 + 释放对应的 LOCKED 座位。
      * 从超时 ShowSeat 出发，通过 OrderItem 查找关联订单。
      */
@@ -367,23 +409,28 @@ public class OrderService {
         }
 
         // 填充展示信息
-        Showtime showtime = showtimeRepository.findById(order.getShowtimeId()).orElse(null);
+        Long orderShowtimeId = Objects.requireNonNull(order.getShowtimeId(), "订单场次ID不能为空");
+        Showtime showtime = showtimeRepository.findById(orderShowtimeId).orElse(null);
         if (showtime != null) {
             dto.setShowDate(showtime.getShowDate());
             dto.setShowTime(showtime.getShowTime());
-            movieRepository.findById(showtime.getMovieId())
+            Long movieId = Objects.requireNonNull(showtime.getMovieId(), "电影ID不能为空");
+            movieRepository.findById(movieId)
                     .ifPresent(m -> dto.setMovieTitle(m.getTitle()));
-            hallRepository.findById(showtime.getHallId())
+            Long hallId = Objects.requireNonNull(showtime.getHallId(), "影厅ID不能为空");
+            hallRepository.findById(hallId)
                     .ifPresent(h -> dto.setHallName(h.getName()));
         }
 
         // 填充座位标签（批量查询消除 N+1）
         List<OrderItem> items = orderItemRepository.findByOrderId(order.getId());
         List<Long> showSeatIds = items.stream().map(OrderItem::getShowSeatId).toList();
-        Map<Long, ShowSeat> showSeatMap = showSeatRepository.findAllById(showSeatIds).stream()
+        Map<Long, ShowSeat> showSeatMap = showSeatRepository.findAllById(
+                Objects.requireNonNull(showSeatIds, "座位ID列表不能为空")).stream()
                 .collect(Collectors.toMap(ShowSeat::getId, Function.identity()));
         List<Long> seatIds = showSeatMap.values().stream().map(ShowSeat::getSeatId).toList();
-        Map<Long, Seat> seatMap = seatRepository.findAllById(seatIds).stream()
+        Map<Long, Seat> seatMap = seatRepository.findAllById(
+                Objects.requireNonNull(seatIds, "座位ID列表不能为空")).stream()
                 .collect(Collectors.toMap(Seat::getId, Function.identity()));
         List<String> seatLabels = items.stream()
                 .map(item -> showSeatMap.get(item.getShowSeatId()))
@@ -413,12 +460,17 @@ public class OrderService {
         public static PayResult success() {
             return new PayResult("SUCCESS", "支付成功");
         }
+
         public static PayResult failure(String message) {
             return new PayResult("FAILURE", message);
         }
+
         public static PayResult refundInitiated(String message) {
             return new PayResult("REFUND_INITIATED", message);
         }
-        public boolean isSuccess() { return "SUCCESS".equals(status); }
+
+        public boolean isSuccess() {
+            return "SUCCESS".equals(status);
+        }
     }
 }

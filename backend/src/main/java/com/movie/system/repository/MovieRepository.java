@@ -16,4 +16,7 @@ public interface MovieRepository extends JpaRepository<Movie, Long> {
 
     // 取评分最高的前5部（给Banner轮播用）
     List<Movie> findTop5ByOrderByRatingDesc();
+
+    // 按创建时间降序获取所有电影
+    List<Movie> findAllByOrderByCreateTimeDesc();
 }

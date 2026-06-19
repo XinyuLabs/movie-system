@@ -40,10 +40,11 @@
 			</el-table-column>
 			<el-table-column label="状态" width="100">
 				<template #default="{ row }">
-					<el-tag v-if="row.status === 'PENDING'" type="warning" size="small">待支付</el-tag>
-					<el-tag v-else-if="row.status === 'PAID'" type="success" size="small">已支付</el-tag>
-					<el-tag v-else-if="row.status === 'REFUNDING'" type="danger" size="small">退款中</el-tag>
-					<el-tag v-else type="info" size="small">已取消</el-tag>
+				<el-tag v-if="row.status === 'PENDING'" type="warning" size="small">待支付</el-tag>
+				<el-tag v-else-if="row.status === 'PAID'" type="success" size="small">已支付</el-tag>
+				<el-tag v-else-if="row.status === 'COMPLETED'" type="success" size="small">已完成</el-tag>
+				<el-tag v-else-if="row.status === 'REFUNDING'" type="danger" size="small">退款中</el-tag>
+				<el-tag v-else type="info" size="small">已取消</el-tag>
 				</template>
 			</el-table-column>
 			<el-table-column label="操作" width="180" fixed="right">
@@ -56,9 +57,6 @@
 							拒绝
 						</el-button>
 					</template>
-					<el-button v-else-if="row.status === 'PAID'" type="danger" size="small" @click="handleRefund(row)">
-						退款
-					</el-button>
 					<span v-else class="text-secondary">—</span>
 				</template>
 			</el-table-column>

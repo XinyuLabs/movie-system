@@ -19,6 +19,7 @@ public class SeatLockCleanupTask {
      * 每 30 秒执行一次：
      * 1. 释放过期的座位锁定（LOCKED → AVAILABLE）
      * 2. 取消超时的 PENDING 订单
+     * 3. 标记场次已结束的 PAID 订单为 COMPLETED
      */
     @Scheduled(fixedRate = 30000)
     public void cleanup() {
@@ -32,6 +33,12 @@ public class SeatLockCleanupTask {
         int cancelled = orderService.cancelExpiredOrders();
         if (cancelled > 0) {
             log.info("定时清理：取消了 {} 个超时订单", cancelled);
+        }
+
+        // 3. 标记场次已结束的 PAID 订单为 COMPLETED
+        int completed = orderService.completeExpiredOrders();
+        if (completed > 0) {
+            log.info("定时清理：标记了 {} 个订单为 COMPLETED", completed);
         }
     }
 }

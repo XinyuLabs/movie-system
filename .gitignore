@@ -31,6 +31,10 @@ Thumbs.db
 .env.local
 .env.*.local
 
+# ─── Runtime Data ─────────────────────────
+backend/posters/
+frontend/*.db
+
 # ─── Python ──────────────────────────────
 __pycache__/
 *.pyc

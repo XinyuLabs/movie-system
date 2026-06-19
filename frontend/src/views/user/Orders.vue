@@ -16,6 +16,7 @@
 					<span class="order-no">{{ order.orderNo }}</span>
 					<el-tag v-if="order.status === 'PENDING'" type="warning" size="small">待支付</el-tag>
 					<el-tag v-else-if="order.status === 'PAID'" type="success" size="small">已支付</el-tag>
+					<el-tag v-else-if="order.status === 'COMPLETED'" type="success" size="small">已完成</el-tag>
 					<el-tag v-else-if="order.status === 'REFUNDING'" type="danger" size="small">退款中</el-tag>
 					<el-tag v-else type="info" size="small">已取消</el-tag>
 				</div>
@@ -61,6 +62,12 @@
 				</div>
 
 				<div v-if="order.status === 'REFUNDING'" class="order-actions">
+					<el-button size="small" @click="goDetail(order.id)">
+						查看详情
+					</el-button>
+				</div>
+
+				<div v-if="order.status === 'COMPLETED'" class="order-actions">
 					<el-button size="small" @click="goDetail(order.id)">
 						查看详情
 					</el-button>

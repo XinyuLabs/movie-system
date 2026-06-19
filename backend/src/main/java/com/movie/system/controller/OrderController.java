@@ -26,7 +26,7 @@ public class OrderController {
      */
     @PostMapping("/api/orders/create")
     public Result<OrderDTO> createOrder(@RequestBody CreateRequest request,
-                                         HttpServletRequest httpRequest) {
+            HttpServletRequest httpRequest) {
         Long userId = getCurrentUserId(httpRequest);
         OrderDTO order = orderService.createOrder(userId, request.showtimeId, request.seatIds);
         return Result.success(order);
@@ -38,7 +38,7 @@ public class OrderController {
      */
     @PostMapping("/api/orders/{id}/pay")
     public Result<OrderService.PayResult> payOrder(@PathVariable Long id,
-                                                     HttpServletRequest httpRequest) {
+            HttpServletRequest httpRequest) {
         Long userId = getCurrentUserId(httpRequest);
         OrderService.PayResult result = orderService.payOrder(userId, id);
         if (result.isSuccess()) {
@@ -53,7 +53,7 @@ public class OrderController {
      */
     @DeleteMapping("/api/orders/{id}")
     public Result<OrderDTO> cancelOrder(@PathVariable Long id,
-                                         HttpServletRequest httpRequest) {
+            HttpServletRequest httpRequest) {
         Long userId = getCurrentUserId(httpRequest);
         OrderDTO order = orderService.cancelOrder(userId, id);
         return Result.success(order);
@@ -75,13 +75,11 @@ public class OrderController {
      */
     @GetMapping("/api/orders/{id}")
     public Result<OrderDTO> getOrderDetail(@PathVariable Long id,
-                                            HttpServletRequest httpRequest) {
+            HttpServletRequest httpRequest) {
         Long userId = getCurrentUserId(httpRequest);
         OrderDTO order = orderService.getOrderDetail(userId, id);
         return Result.success(order);
     }
-
-    // ==================== 用户端 ====================
 
     /**
      * 用户申请退款
@@ -89,40 +87,9 @@ public class OrderController {
      */
     @PostMapping("/api/orders/{id}/refund-request")
     public Result<OrderDTO> requestRefund(@PathVariable Long id,
-                                           HttpServletRequest httpRequest) {
+            HttpServletRequest httpRequest) {
         Long userId = getCurrentUserId(httpRequest);
         OrderDTO order = orderService.requestRefund(userId, id);
-        return Result.success(order);
-    }
-
-    // ==================== 管理端 ====================
-
-    /**
-     * 管理员：所有订单列表
-     * GET /api/admin/orders
-     */
-    @GetMapping("/api/admin/orders")
-    public Result<List<OrderDTO>> getAdminOrders() {
-        return Result.success(orderService.getAdminOrders());
-    }
-
-    /**
-     * 管理员：退款（取消 PAID / REFUNDING 订单 + 释放座位）
-     * POST /api/admin/orders/{id}/refund
-     */
-    @PostMapping("/api/admin/orders/{id}/refund")
-    public Result<OrderDTO> adminRefund(@PathVariable Long id) {
-        OrderDTO order = orderService.adminRefund(id);
-        return Result.success(order);
-    }
-
-    /**
-     * 管理员：拒绝退款（REFUNDING → PAID）
-     * POST /api/admin/orders/{id}/reject-refund
-     */
-    @PostMapping("/api/admin/orders/{id}/reject-refund")
-    public Result<OrderDTO> rejectRefund(@PathVariable Long id) {
-        OrderDTO order = orderService.rejectRefund(id);
         return Result.success(order);
     }
 

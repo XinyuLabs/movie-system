@@ -10,6 +10,7 @@
 				<h2>订单支付</h2>
 				<el-tag v-if="order.status === 'PENDING'" type="warning">待支付</el-tag>
 				<el-tag v-else-if="order.status === 'PAID'" type="success">已支付</el-tag>
+				<el-tag v-else-if="order.status === 'COMPLETED'" type="success">已完成</el-tag>
 				<el-tag v-else-if="order.status === 'REFUNDING'" type="danger">退款中</el-tag>
 				<el-tag v-else type="info">已取消</el-tag>
 			</div>
