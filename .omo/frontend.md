@@ -593,6 +593,33 @@ export const adminDeleteReview = (reviewId: number) =>
 
 ---
 
+## 18.2 管理端用户 API — api/admin/user.ts
+
+```ts
+export interface UserDTO {
+  id: number; username: string; nickname: string;
+  role: string; createTime: string; orderCount: number;
+}
+
+export const getUserList = (params: { page: number; pageSize: number; keyword?: string }) =>
+  request.get<ApiResponse<PageResult<UserDTO>>>("/admin/users", { params })
+
+export const resetUserPassword = (userId: number) =>
+  request.put<ApiResponse<void>>(`/admin/users/${userId}/reset-password`)
+```
+
+## 18.3 用户端 API — api/user.ts
+
+```ts
+export const updateProfile = (data: { nickname: string }) =>
+  request.put<ApiResponse<void>>("/user/profile", data)
+
+export const changePassword = (data: { oldPassword: string; newPassword: string; confirmPassword: string }) =>
+  request.put<ApiResponse<void>>("/user/password", data)
+```
+
+---
+
 ## 19. MovieCard 组件
 
 **功能**：展示电影海报卡片，含评分、状态标签、悬浮遮罩显示影片信息，点击跳详情页。
@@ -994,13 +1021,114 @@ COMPLETED 状态的订单显示一个「写影评」按钮，点击打开 Review
 
 | 标签 | 内容 |
 |------|------|
-| 个人资料 | 彩色圆形头像 + 昵称 + 用户名 + 角色 |
+| 个人资料 | 彩色圆形头像 + 昵称（可编辑）+ 用户名 + 角色标签 + 修改密码 |
 | 历史订单 | 完整订单列表（同 Orders.vue） + COMPLETED 订单有「写影评」按钮 |
 | 我的评论 | 评论列表（编辑+删除） + 历史订单中的写影评入口 |
 
-**用户管理新增功能**：
-- 昵称 inline 编辑：点击编辑按钮 → 输入框 + 保存/取消 → 同步更新 authStore
-- 修改密码：弹窗输入旧密码 + 新密码 + 确认新密码 → 成功后自动退出并跳转登录页
+#### 昵称 inline 编辑
+
+```vue
+<div class="info-row">
+  <span class="label">昵称</span>
+  <span v-if="!editingNickname" class="value">
+    {{ authStore.user?.nickname || '-' }}
+    <el-button text size="small" @click="startEditNickname" style="margin-left: 8px">编辑</el-button>
+  </span>
+  <span v-else class="value edit-nickname-row">
+    <el-input v-model="nicknameInput" size="small" style="width: 180px" />
+    <el-button type="primary" size="small" @click="saveNickname">保存</el-button>
+    <el-button size="small" @click="cancelEditNickname">取消</el-button>
+  </span>
+</div>
+```
+
+```ts
+const editingNickname = ref(false)
+const nicknameInput = ref('')
+
+function startEditNickname() {
+  nicknameInput.value = authStore.user?.nickname || ''
+  editingNickname.value = true
+}
+
+async function saveNickname() {
+  if (!nicknameInput.value.trim()) {
+    ElMessage.warning("昵称不能为空"); return
+  }
+  await updateProfile({ nickname: nicknameInput.value.trim() })
+  authStore.user!.nickname = nicknameInput.value.trim()  // 同步更新 Pinia
+  editingNickname.value = false
+  ElMessage.success("昵称已更新")
+}
+```
+
+**设计要点**：
+- 编辑态用 `v-if` 切换显示/输入，不依赖弹窗，交互更轻量
+- 保存成功后同步更新 `authStore.user.nickname`，页面上所有引用自动更新
+- 取消编辑时恢复原始值，不保存脏数据
+
+#### 修改密码弹窗
+
+```vue
+<el-dialog v-model="passwordDialogVisible" title="修改密码" width="400px">
+  <el-form label-width="100px">
+    <el-form-item label="旧密码">
+      <el-input v-model="passwordForm.oldPassword" type="password" show-password />
+    </el-form-item>
+    <el-form-item label="新密码">
+      <el-input v-model="passwordForm.newPassword" type="password" show-password />
+    </el-form-item>
+    <el-form-item label="确认密码">
+      <el-input v-model="passwordForm.confirmPassword" type="password" show-password />
+    </el-form-item>
+  </el-form>
+  <template #footer>
+    <el-button @click="passwordDialogVisible = false">取消</el-button>
+    <el-button type="primary" @click="submitPassword">确认</el-button>
+  </template>
+</el-dialog>
+```
+
+```ts
+const passwordDialogVisible = ref(false)
+const passwordForm = ref({ oldPassword: '', newPassword: '', confirmPassword: '' })
+
+async function submitPassword() {
+  const form = passwordForm.value
+  if (!form.oldPassword || !form.newPassword || !form.confirmPassword) {
+    ElMessage.warning("请填写完整"); return
+  }
+  if (form.newPassword.length < 6) {
+    ElMessage.warning("密码长度至少6位"); return
+  }
+  if (form.newPassword !== form.confirmPassword) {
+    ElMessage.warning("两次输入的密码不一致"); return
+  }
+  await changePassword(form)
+  passwordDialogVisible.value = false
+  ElMessage.success("密码已修改，请重新登录")
+  authStore.logout()
+  router.push("/login")
+}
+```
+
+**校验链**：
+
+```mermaid
+flowchart TD
+    A[打开弹窗] --> B[填写表单]
+    B --> C{前端校验}
+    C -- 有空字段 --> D[提示"请填写完整"]
+    C -- 新密码<6位 --> E[提示"至少6位"]
+    C -- 两次不一致 --> F[提示"不一致"]
+    C -- 通过 --> G[调用 changePassword API]
+    G --> H{后端校验}
+    H -- 旧密码错误 --> I[400 "旧密码错误"]
+    H -- 通过 --> J[密码更新成功]
+    J --> K[退出登录 → 跳转 /login]
+```
+
+> **为什么修改密码后要主动退出？** 密码已变更，旧 token 仍然有效会旧密码也能用，但为了安全体验，强制重新登录确保用户知道新密码已生效。
 
 我的评论 Tab 显示用户所有评论（含电影标题、评分星、内容），支持编辑（打开 ReviewDialog 回填）和删除。历史订单 Tab 中 COMPLETED 订单有「写影评」按钮，与 Orders.vue 逻辑一致。
 
@@ -1032,20 +1160,65 @@ COMPLETED 状态的订单显示一个「写影评」按钮，点击打开 Review
 
 ### 26.6 UserManage.vue — 管理端用户管理
 
+**功能**：管理端查看和管理系统用户，替代原来的占位符页面。
+
 | 列 | 内容 |
 |------|------|
 | 用户名 | show-overflow-tooltip |
 | 昵称 | show-overflow-tooltip |
-| 角色 | `el-tag` 颜色标签（管理员红色 / 用户蓝色） |
-| 注册时间 | `YYYY-MM-DD HH:mm` 格式 |
+| 角色 | `el-tag` 颜色标签（管理员 `type="danger"` 红色 / 用户 `type="primary"` 蓝色） |
+| 注册时间 | `YYYY-MM-DD HH:mm` 格式（`slice(0,16).replace('T',' ')`） |
 | 订单数 | 已完成订单数，居中对齐 |
 | 操作 | 重置密码（带确认弹窗） |
 
-**搜索**：输入框模糊搜索用户名/昵称，回车或点击搜索按钮触发。
+**搜索流程**：
 
-**重置密码**：确认弹窗 → 调用 `PUT /api/admin/users/{id}/reset-password` → 密码重置为 `123456`。
+```mermaid
+flowchart TD
+    A[输入框 v-model=keyword] --> B[回车 @keyup.enter / 点击搜索按钮]
+    B --> C[page = 1]
+    C --> D[fetchUsers]
+    D --> E[GET /api/admin/users]
+    E --> F{keyword 非空?}
+    F -- 是 --> G[keyword 作为搜索参数]
+    F -- 否 --> H[不传 keyword = 全量返回]
+    G --> I[后端: 模糊匹配 username/nickname]
+    H --> I
+    I --> J[渲染表格 + 更新 total]
+```
 
-**排序**：评分正序/倒序（el-radio-group 切换）。
+**重置密码操作**：
+
+```ts
+async function handleResetPassword(user: UserDTO) {
+  try {
+    await ElMessageBox.confirm(
+      `确定重置用户「${user.nickname || user.username}」的密码？`,
+      "重置密码",
+      { confirmButtonText: "确定", cancelButtonText: "取消", type: "warning" }
+    )
+  } catch { return }  // 取消不操作
+
+  resettingId.value = user.id  // 按钮 loading 状态
+  try {
+    await resetUserPassword(user.id)
+    ElMessage.success("密码已重置为 123456")
+  } catch (err: any) {
+    ElMessage.error(err.response?.data?.message || "重置失败")
+  } finally {
+    resettingId.value = null
+  }
+}
+```
+
+**状态处理**：
+
+| 状态 | 表现 |
+|------|------|
+| 加载中 | `v-loading="loading"` 全表加载遮罩 |
+| 空数据 | `<el-empty description="暂无用户数据" />` |
+| 错误 | catch 中清空数据，不阻塞页面 |
+| 单个重置操作 | `resettingId` 追踪，对应按钮显示 loading，防止重复点击 |
 
 ---
 

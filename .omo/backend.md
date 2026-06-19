@@ -1485,14 +1485,9 @@ backend/
 
 ## 27. 用户管理模块
 
-### 27.1 管理端 — AdminUserController
+> 拆分为两个角色视角：管理端可以搜索用户、重置密码；用户端自己可以修改昵称和密码。
 
-| 方法 | 路径 | 说明 |
-|------|------|------|
-| GET | `/api/admin/users` | 用户列表分页（keyword 模糊搜索用户名/昵称） |
-| PUT | `/api/admin/users/{id}/reset-password` | 重置密码为 `123456` |
-
-**UserDTO**：
+### 27.1 UserDTO — 用户列表响应
 
 ```java
 public class UserDTO {
@@ -1501,27 +1496,158 @@ public class UserDTO {
 }
 ```
 
-**UserRepository 新增查询**：
+**为什么 DTO 中包含 orderCount？** 管理端用户列表需要直观展示用户的活跃度（已完成多少单）。在 Service 层通过 `orderRepository.countByUserIdAndStatus()` 实时聚合，不用额外 JOIN。
 
-```java
-Page<User> findAllByOrderByCreateTimeDesc(Pageable pageable);                           // 最新在前
-Page<User> findByUsernameContainingOrNicknameContaining(String username, String nickname, Pageable pageable); // 模糊搜索
+### 27.2 UserRepository — 新增查询
+
+| 方法 | 说明 |
+|------|------|
+| `findAllByOrderByCreateTimeDesc(Pageable)` | 全量用户列表，按注册时间降序（最新在前） |
+| `findByUsernameContainingOrNicknameContaining(String, String, Pageable)` | 模糊搜索，同时匹配用户名和昵称 |
+
+Spring Data JPA 方法名拆解示例：
+
+```
+find    By    Username    Containing    Or    Nickname    Containing
+  ↓      ↓         ↓           ↓          ↓        ↓           ↓
+ 查询   条件     用户名字段     LIKE %x%    或      昵称字段      LIKE %x%
 ```
 
-**UserService.listUsers**：传入 keyword 时走模糊搜索分页，否则全量按创建时间降序。每个用户附带已完成订单数（`orderRepository.countByUserIdAndStatus(id, "COMPLETED")`）。
+### 27.3 UserService — 核心方法
 
-### 27.2 用户端 — UserController
+| 方法 | 管理端/用户端 | 说明 |
+|------|-------------|------|
+| `listUsers(page, pageSize, keyword)` | 管理端 | 分页列表，有 keyword 走模糊搜索，否则全量按时间降序。逐个填充 orderCount |
+| `resetPassword(userId)` | 管理端 | 将指定用户的密码重置为 `123456`（BCrypt 加密） |
+| `updateProfile(userId, req)` | 用户端 | 更新 nickname |
+| `changePassword(userId, req)` | 用户端 | 校验旧密码 + 新密码一致性 → 更新为新密码 |
+
+#### 重置密码流程
+
+```mermaid
+sequenceDiagram
+    participant 管理员
+    participant 前端 as UserManage.vue
+    participant API
+    participant UserService
+    participant UserRepository
+
+    管理员->>前端: 点击「重置密码」
+    前端->>前端: ElMessageBox.confirm 确认
+    管理员->>前端: 确认
+    前端->>API: PUT /api/admin/users/{id}/reset-password
+    API->>UserService: resetPassword(id)
+    UserService->>UserRepository: findById(id)
+    UserService->>UserService: user.setPassword(encoder.encode("123456"))
+    UserService->>UserRepository: save(user)
+    API-->>前端: 200
+    前端-->>管理员: ElMessage.success "密码已重置为 123456"
+```
+
+#### 修改密码流程（含校验链）
+
+```mermaid
+sequenceDiagram
+    participant 用户
+    participant 前端 as Profile.vue
+    participant API
+    participant UserService
+    participant UserRepository
+    participant PasswordEncoder
+
+    用户->>前端: 打开修改密码弹窗 → 填写旧/新/确认
+    前端->>前端: 前端校验：非空 + 长度 ≥ 6 + 两次一致
+    用户->>前端: 提交
+    前端->>API: PUT /api/user/password
+    API->>UserService: changePassword(userId, req)
+    UserService->>UserRepository: findById(userId)
+    UserService->>PasswordEncoder: matches(oldPassword, 数据库哈希)
+    alt 旧密码错误
+        UserService-->>API: 抛 IllegalArgumentException("旧密码错误")
+        API-->>前端: 400
+        前端-->>用户: ElMessage.error
+    else 旧密码正确
+        UserService->>UserService: user.setPassword(encoder.encode(newPassword))
+        UserService->>UserRepository: save(user)
+        API-->>前端: 200
+        前端->>前端: authStore.logout() + router.push("/login")
+        前端-->>用户: "密码已修改，请重新登录"
+    end
+```
+
+### 27.4 管理端 — AdminUserController
+
+`@RestController("adminUserController")`
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | `/api/admin/users?page=1&pageSize=20&keyword=xxx` | 用户列表分页+搜索 |
+| PUT | `/api/admin/users/{id}/reset-password` | 重置密码为 `123456` |
+
+```java
+@RestController("adminUserController")
+@RequestMapping("/api/admin/users")
+@RequiredArgsConstructor
+public class AdminUserController {
+
+    private final UserService userService;
+
+    @GetMapping
+    public Result<PageResult<UserDTO>> listUsers(
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "20") int pageSize,
+            @RequestParam(required = false) String keyword) {
+        return Result.success(userService.listUsers(page, pageSize, keyword));
+    }
+
+    @PutMapping("/{id}/reset-password")
+    public Result<Void> resetPassword(@PathVariable Long id) {
+        userService.resetPassword(id);
+        return Result.success();
+    }
+}
+```
+
+### 27.5 用户端 — UserController
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
 | PUT | `/api/user/profile` | 修改昵称（`@Valid UpdateProfileRequest`） |
-| PUT | `/api/user/password` | 修改密码（需旧密码校验 + 新密码确认一致性） |
+| PUT | `/api/user/password` | 修改密码（`@Valid ChangePasswordRequest`） |
+
+```java
+@RestController
+@RequestMapping("/api/user")
+@RequiredArgsConstructor
+public class UserController {
+
+    private final UserService userService;
+
+    @PutMapping("/profile")
+    public Result<Void> updateProfile(@Valid @RequestBody UpdateProfileRequest req,
+                                      @AuthenticationPrincipal UserPrincipal user) {
+        userService.updateProfile(user.id(), req);
+        return Result.success();
+    }
+
+    @PutMapping("/password")
+    public Result<Void> changePassword(@Valid @RequestBody ChangePasswordRequest req,
+                                       @AuthenticationPrincipal UserPrincipal user) {
+        userService.changePassword(user.id(), req);
+        return Result.success();
+    }
+}
+```
+
+### 27.6 Request DTO — 校验规则
 
 **UpdateProfileRequest**：
 
 ```java
 public class UpdateProfileRequest {
-    @NotBlank @Size(max = 50) public String nickname;
+    @NotBlank(message = "昵称不能为空")
+    @Size(max = 50, message = "昵称最长50个字符")
+    public String nickname;
 }
 ```
 
@@ -1529,16 +1655,37 @@ public class UpdateProfileRequest {
 
 ```java
 public class ChangePasswordRequest {
-    @NotBlank public String oldPassword;
-    @NotBlank @Size(min = 6, max = 50) public String newPassword;
-    @NotBlank public String confirmPassword;
+    @NotBlank(message = "旧密码不能为空")
+    public String oldPassword;
+
+    @NotBlank(message = "新密码不能为空")
+    @Size(min = 6, max = 50, message = "密码长度需在6-50之间")
+    public String newPassword;
+
+    @NotBlank(message = "确认密码不能为空")
+    public String confirmPassword;
 }
 ```
 
-### 27.3 安全
+### 27.7 安全覆盖
 
-- `GET /api/admin/users` + `PUT /api/admin/users/{id}/reset-password` 被 `SecurityConfig` 的 `.requestMatchers("/api/admin/**").hasRole("ADMIN")` 覆盖
-- `PUT /api/user/profile` + `PUT /api/user/password` 被 `.anyRequest().authenticated()` 覆盖（需登录，不限角色）
+| 端点 | 安全配置 | 说明 |
+|------|---------|------|
+| `GET/PUT /api/admin/users/**` | `.requestMatchers("/api/admin/**").hasRole("ADMIN")` | 仅管理员可访问 |
+| `PUT /api/user/profile` | `.anyRequest().authenticated()` | 登录用户均可（不区分角色） |
+| `PUT /api/user/password` | `.anyRequest().authenticated()` | 登录用户均可 |
+
+两个 Controller 都通过 `@AuthenticationPrincipal UserPrincipal` 获取当前用户身份，无需额外查库。
+
+### 27.8 设计要点
+
+| 要点 | 说明 |
+|------|------|
+| **username 不可变** | 登录标识，一旦创建不可修改 |
+| **nickname 可变** | 显示名称，用户可自行修改 |
+| **重置密码为固定值** | 123456 是系统默认密码，重置后建议用户立即修改 |
+| **修改密码前自动退出** | 前端在成功后调用 `authStore.logout()` + `router.push("/login")`，确保用户使用新密码重新登录 |
+| **前端校验 + 后端校验** | ChangePasswordRequest 后端用 `@Valid` + service 层再次校验一致性，防止绕过前端直接调 API |
 
 ---
 
