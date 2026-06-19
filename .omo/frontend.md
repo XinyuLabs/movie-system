@@ -962,19 +962,9 @@ function statusLabel(status?: string): string {
 
 ```vue
 <el-form-item label="海报">
-  <div style="display: flex; gap: 8px; width: 100%; align-items: flex-start">
-    <div style="flex: 1; display: flex; flex-direction: column; gap: 8px">
-      <el-input v-model="form.posterUrl" placeholder="输入海报URL，或选择本地图片上传" />
-      <div style="display: flex; gap: 8px; align-items: center">
-        <el-button size="default" type="primary" @click="triggerFileInput">选择图片</el-button>
-        <span v-if="pendingFileName" style="font-size: 13px; color: var(--text-secondary)">
-          已选择: {{ pendingFileName }}
-        </span>
-      </div>
-    </div>
-    <div v-if="previewUrl" style="width: 100px; height: 140px; flex-shrink: 0; ...">
-      <img :src="previewUrl" style="width: 100%; height: 100%; object-fit: cover" />
-    </div>
+  <div style="display: flex; gap: 8px; width: 100%">
+    <el-input v-model="form.posterUrl" placeholder="输入海报URL，或选择本地图片上传" style="flex: 1" />
+    <el-button size="default" type="primary" @click="triggerFileInput">选择图片</el-button>
   </div>
   <input ref="fileInputRef" type="file" accept="image/jpeg,image/png,image/webp"
          style="display: none" @change="onFileSelected" />
@@ -984,16 +974,12 @@ function statusLabel(status?: string): string {
 ```ts
 const fileInputRef = ref<HTMLInputElement>()
 const pendingUploadFile = ref<File | null>(null)
-const pendingFileName = ref("")
-const previewUrl = ref("")
 
 function onFileSelected(e: Event) {
   const file = (e.target as HTMLInputElement).files?.[0]
   if (!file) return
   // 校验格式和大小
   pendingUploadFile.value = file
-  pendingFileName.value = file.name
-  previewUrl.value = URL.createObjectURL(file)   // 本地预览
 }
 
 async function uploadPendingFile(): Promise<string | null> {

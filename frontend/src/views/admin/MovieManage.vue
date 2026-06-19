@@ -139,19 +139,9 @@
 				</el-row>
 
 				<el-form-item label="海报">
-					<div style="display: flex; gap: 8px; width: 100%; align-items: flex-start">
-						<div style="flex: 1; display: flex; flex-direction: column; gap: 8px">
-							<el-input v-model="form.posterUrl" placeholder="输入海报URL，或选择本地图片上传" />
-							<div style="display: flex; gap: 8px; align-items: center">
-								<el-button size="default" type="primary" @click="triggerFileInput">选择图片</el-button>
-								<span v-if="pendingFileName" style="font-size: 13px; color: var(--text-secondary)">
-									已选择: {{ pendingFileName }}
-								</span>
-							</div>
-						</div>
-						<div v-if="previewUrl" style="width: 100px; height: 140px; flex-shrink: 0; border-radius: 4px; overflow: hidden; border: 1px solid var(--border-color)">
-							<img :src="previewUrl" style="width: 100%; height: 100%; object-fit: cover" />
-						</div>
+					<div style="display: flex; gap: 8px; width: 100%">
+						<el-input v-model="form.posterUrl" placeholder="输入海报URL，或选择本地图片上传" style="flex: 1" />
+						<el-button size="default" type="primary" @click="triggerFileInput">选择图片</el-button>
 					</div>
 					<input
 						ref="fileInputRef"
@@ -214,8 +204,6 @@ const form = ref<MovieData>({
 // ── 海报文件上传（延迟到保存时执行） ──
 const fileInputRef = ref<HTMLInputElement>();
 const pendingUploadFile = ref<File | null>(null);
-const pendingFileName = ref("");
-const previewUrl = ref("");
 
 function triggerFileInput() {
 	fileInputRef.value?.click();
@@ -237,11 +225,6 @@ function onFileSelected(e: Event) {
 	}
 
 	pendingUploadFile.value = file;
-	pendingFileName.value = file.name;
-
-	// 本地预览
-	if (previewUrl.value) URL.revokeObjectURL(previewUrl.value);
-	previewUrl.value = URL.createObjectURL(file);
 }
 
 async function uploadPendingFile(): Promise<string | null> {
@@ -255,7 +238,6 @@ async function uploadPendingFile(): Promise<string | null> {
 	});
 	const url = res.data.data as string;
 	pendingUploadFile.value = null;
-	pendingFileName.value = "";
 	return url;
 }
 
@@ -300,11 +282,6 @@ async function fetchList() {
 function openDialog(row?: MovieData) {
 	// 清除文件上传状态
 	pendingUploadFile.value = null;
-	pendingFileName.value = "";
-	if (previewUrl.value) {
-		URL.revokeObjectURL(previewUrl.value);
-		previewUrl.value = "";
-	}
 	if (fileInputRef.value) fileInputRef.value.value = "";
 
 	if (row) {
