@@ -1222,7 +1222,35 @@ async function handleResetPassword(user: UserDTO) {
 
 ---
 
-## 27. 完整前端结构
+## 27. 首页加载全流程
+
+```mermaid
+sequenceDiagram
+    participant 浏览器
+    participant Home.vue
+    participant api/movie.ts
+    participant 后端 MovieController
+    participant MovieService
+    participant MovieRepository
+
+    浏览器->>Home.vue: 访问 /
+    Home.vue->>Home.vue: onMounted
+    Home.vue->>api/movie.ts: Promise.all(getTopMovies, getMovies)
+    api/movie.ts->>后端: GET /api/movies/top
+    api/movie.ts->>后端: GET /api/movies?page=1&pageSize=10
+    后端->>MovieService: listMovies
+    MovieService->>MovieRepository: findAll(PageRequest)
+    MovieRepository-->>MovieService: Page<Movie>
+    MovieService-->>后端: PageResult<MovieDTO>
+    后端-->>api/movie.ts: Result.success
+    api/movie.ts-->>Home.vue: 数据
+    Home.vue->>Home.vue: 渲染轮播 + 网格
+    浏览器->>Home.vue: 页面完成
+```
+
+---
+
+## 28. 完整前端结构
 
 ```
 frontend/
@@ -1233,7 +1261,7 @@ frontend/
     │   │   ├── movie.ts             # MovieData + CRUD
     │   │   ├── order.ts             # 管理端订单 API（复用OrderDTO）
     │   │   ├── showtime.ts          # ShowtimeData + 列表/日期筛选
-    │   │   └── user.ts             # 新增（用户列表+重置密码）
+    │   │   └── user.ts              # 新增（用户列表+重置密码）
     │   ├── auth.ts                  # 登录/注册
     │   ├── movie.ts                 # 电影列表/详情/Top5
     │   ├── order.ts                 # 9 个订单接口（OrderDTO 加 movieId）
@@ -1278,34 +1306,6 @@ frontend/
             ├── Orders.vue           # 订单列表
             ├── PaymentPage.vue      # 支付页+倒计时
             └── Profile.vue          # 个人中心（3 标签页）
-```
-
----
-
-## 28. 首页加载全流程
-
-```mermaid
-sequenceDiagram
-    participant 浏览器
-    participant Home.vue
-    participant api/movie.ts
-    participant 后端 MovieController
-    participant MovieService
-    participant MovieRepository
-
-    浏览器->>Home.vue: 访问 /
-    Home.vue->>Home.vue: onMounted
-    Home.vue->>api/movie.ts: Promise.all(getTopMovies, getMovies)
-    api/movie.ts->>后端: GET /api/movies/top
-    api/movie.ts->>后端: GET /api/movies?page=1&pageSize=10
-    后端->>MovieService: listMovies
-    MovieService->>MovieRepository: findAll(PageRequest)
-    MovieRepository-->>MovieService: Page<Movie>
-    MovieService-->>后端: PageResult<MovieDTO>
-    后端-->>api/movie.ts: Result.success
-    api/movie.ts-->>Home.vue: 数据
-    Home.vue->>Home.vue: 渲染轮播 + 网格
-    浏览器->>Home.vue: 页面完成
 ```
 
 ---
