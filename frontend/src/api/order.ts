@@ -2,12 +2,13 @@ import request from "./request";
 import type { ApiResponse } from "@/types/api";
 
 export interface OrderDTO {
-	id: number;
-	orderNo: string;
-	userId: number;
-	showtimeId: number;
-	totalPrice: number;
-	status: "PENDING" | "PAID" | "REFUNDING" | "CANCELLED";
+  id: number;
+  orderNo: string;
+  userId: number;
+  showtimeId: number;
+  movieId: number;
+  totalPrice: number;
+  status: "PENDING" | "PAID" | "COMPLETED" | "REFUNDING" | "CANCELLED";
 	paidAt: string | null;
 	remark: string | null;
 	createTime: string;

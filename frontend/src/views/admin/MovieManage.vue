@@ -33,7 +33,7 @@
 					</el-tag>
 				</template>
 			</el-table-column>
-			<el-table-column prop="createTime" label="创建时间" width="180" />
+			<el-table-column prop="runtime" label="片长(分钟)" width="100" />
 			<el-table-column label="操作" width="150" fixed="right">
 				<template #default="{ row }">
 					<el-button size="small" @click="openDialog(row)">编辑</el-button>

@@ -6,10 +6,10 @@ const USER_KEY = 'movie_user'
  */
 
 interface UserInfo {
-  id?: number
+  id: number
   nickname: string
   username: string
-  role: string
+  role: 'USER' | 'ADMIN'
 }
 
 export function getUser(): UserInfo | null {

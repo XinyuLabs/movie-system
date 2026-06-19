@@ -25,6 +25,8 @@ public class OrderService {
     private static final int LOCK_DURATION_MINUTES = 10;
     /** 校验时额外给的缓冲秒数，防止前端倒计时与后端时钟偏差导致误判过期 */
     private static final int EXPIRY_BUFFER_SECONDS = 5;
+    /** 场次结束后额外等待分钟数，再标记 COMPLETED */
+    private static final int BUFFER_MINUTES = 10;
 
     private final OrderRepository orderRepository;
     private final OrderItemRepository orderItemRepository;
@@ -324,8 +326,8 @@ public class OrderService {
     // ==================== 定时任务 ====================
 
     /**
-     * 定时任务：标记场次已结束的 PAID 订单为 COMPLETED。
-     * 查询所有 PAID 订单，若其场次时间已过则标记完成（供后续评论功能使用）。
+     * 定时任务：标记已结束的 PAID 订单为 COMPLETED。
+     * 判定条件：开场时间 + 片长 + 10 分钟缓冲 < 当前时间。
      */
     @Transactional
     public int completeExpiredOrders() {
@@ -339,15 +341,34 @@ public class OrderService {
             if (showtime == null)
                 continue;
 
-            // showDate = "2026-06-19", showTime = "14:30"
-            LocalDateTime showDateTime = LocalDateTime.parse(
+            // 开场时间：showDate = "2026-06-19", showTime = "14:30"
+            LocalDateTime showStart = LocalDateTime.parse(
                     showtime.getShowDate() + "T" + showtime.getShowTime());
 
-            if (showDateTime.isBefore(now)) {
+            // 获取电影片长（如 "120分钟" → 120）
+            Long movieId = showtime.getMovieId();
+            if (movieId == null) {
+                log.warn("场次 {} 缺少电影ID，跳过订单 {}", showtimeId, order.getOrderNo());
+                continue;
+            }
+            int runtimeMinutes = movieRepository.findById(movieId)
+                    .map(Movie::getRuntime)
+                    .map(r -> {
+                        // 提取数字部分，如 "120分钟" → 120
+                        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\d+").matcher(r);
+                        return m.find() ? Integer.parseInt(m.group()) : 0;
+                    })
+                    .orElse(0);
+
+            // 结束时间 = 开场 + 片长 + 10 分钟缓冲
+            LocalDateTime showEnd = showStart.plusMinutes(runtimeMinutes + BUFFER_MINUTES);
+
+            if (showEnd.isBefore(now)) {
                 int updated = orderRepository.markCompleted(order.getId(), now);
                 if (updated > 0) {
                     completed++;
-                    log.info("订单 {} 场次已结束，标记为 COMPLETED", order.getOrderNo());
+                    log.info("订单 {} 场次已结束，标记为 COMPLETED（结束时间 {}）",
+                            order.getOrderNo(), showEnd);
                 }
             }
         }
@@ -415,6 +436,7 @@ public class OrderService {
             dto.setShowDate(showtime.getShowDate());
             dto.setShowTime(showtime.getShowTime());
             Long movieId = Objects.requireNonNull(showtime.getMovieId(), "电影ID不能为空");
+            dto.setMovieId(movieId);
             movieRepository.findById(movieId)
                     .ifPresent(m -> dto.setMovieTitle(m.getTitle()));
             Long hallId = Objects.requireNonNull(showtime.getHallId(), "影厅ID不能为空");

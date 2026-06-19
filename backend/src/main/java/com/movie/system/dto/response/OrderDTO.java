@@ -12,6 +12,7 @@ public class OrderDTO {
     private String orderNo;
     private Long userId;
     private Long showtimeId;
+    private Long movieId;
     private Double totalPrice;
     private String status;      // PENDING / PAID / CANCELLED
     private LocalDateTime paidAt;

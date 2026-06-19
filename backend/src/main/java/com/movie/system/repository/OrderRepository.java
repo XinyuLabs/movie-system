@@ -20,6 +20,8 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 
     List<Order> findByStatus(String status);
 
+    List<Order> findByUserIdAndStatus(Long userId, String status);
+
     /** 查询超时未支付的订单（辅助定时任务） */
     @Query("SELECT o FROM Order o WHERE o.status = 'PENDING' AND o.createTime < :deadline")
     List<Order> findPendingBefore(@Param("deadline") LocalDateTime deadline);

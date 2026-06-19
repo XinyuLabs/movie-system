@@ -99,6 +99,9 @@
 							<el-button size="small" @click="goDetail(order.id)">
 								查看详情
 							</el-button>
+							<el-button type="primary" size="small" @click="openReviewDialog(order)">
+								写影评
+							</el-button>
 						</div>
 
 						<div v-if="order.remark" class="order-remark">
@@ -106,30 +109,87 @@
 						</div>
 					</div>
 				</div>
+
+				<!-- 写影评弹窗 -->
+				<ReviewDialog
+					v-model="reviewDialogVisible"
+					:movie-id="reviewMovieId"
+					:movie-title="reviewMovieTitle"
+					@submitted="fetchOrders"
+				/>
 			</el-tab-pane>
 
-			<!-- ─── Tab 3: 我的评论（预留）────── -->
-			<el-tab-pane label="我的评论" name="reviews">
-				<div class="empty-wrap">
-					<p class="text-secondary">评论功能即将上线</p>
+		<!-- ─── Tab 3: 我的评论 ─────────── -->
+		<el-tab-pane label="我的评论" name="reviews">
+			<div v-if="reviewLoading" class="loading-wrap">
+				<el-skeleton :rows="3" animated />
+			</div>
+
+			<div v-else-if="myReviews.length === 0" class="empty-wrap">
+				<p class="text-secondary">暂无评论</p>
+			</div>
+
+			<div v-else class="my-reviews">
+				<div v-for="review in myReviews" :key="review.id" class="review-card">
+					<div class="review-header">
+						<span class="review-movie">《{{ review.movieTitle }}》</span>
+						<el-rate :model-value="review.rating / 2" disabled allow-half :max="5" size="small" />
+						<span class="review-time">{{ formatTime(review.createTime) }}</span>
+					</div>
+					<div class="review-content">{{ review.content }}</div>
+					<div class="review-actions">
+						<el-button size="small" text @click="openEditReview(review)">编辑</el-button>
+						<el-popconfirm
+							title="确定删除该评论？"
+							confirm-button-text="删除"
+							@confirm="handleDeleteMyReview(review)"
+						>
+							<template #reference>
+								<el-button type="danger" size="small" text>删除</el-button>
+							</template>
+						</el-popconfirm>
+					</div>
 				</div>
-			</el-tab-pane>
+			</div>
+
+			<!-- 编辑评论弹窗 -->
+			<ReviewDialog
+				v-model="editReviewVisible"
+				:movie-id="editReview.movieId"
+				:movie-title="editReview.movieTitle"
+				:existing-review="editReview"
+				@submitted="handleEditSubmitted"
+			/>
+		</el-tab-pane>
 		</el-tabs>
 	</div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from "vue";
+import { ref, computed, onMounted, watch } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { useAuthStore } from "@/stores/auth";
 import { getMyOrders, cancelOrder, requestRefund } from "@/api/order";
+import { getMyReviews, deleteMyReview } from "@/api/review";
 import type { OrderDTO } from "@/api/order";
+import type { ReviewDTO } from "@/api/review";
+import ReviewDialog from "@/components/ReviewDialog.vue";
 
 const authStore = useAuthStore();
 const router = useRouter();
 
 const activeTab = ref("info");
+
+// 我的评论
+const reviewLoading = ref(false);
+const myReviews = ref<ReviewDTO[]>([]);
+
+watch(activeTab, async (tab) => {
+  if (tab === "reviews") {
+    await fetchMyReviews();
+  }
+});
 
 // 个人资料
 const avatarLetter = computed(() => {
@@ -153,6 +213,11 @@ const avatarColor = computed(() => {
 const loading = ref(false);
 const orders = ref<OrderDTO[]>([]);
 
+// 写影评
+const reviewDialogVisible = ref(false);
+const reviewMovieId = ref(0);
+const reviewMovieTitle = ref("");
+
 onMounted(async () => {
 	await fetchOrders();
 });
@@ -167,6 +232,48 @@ async function fetchOrders() {
 	} finally {
 		loading.value = false;
 	}
+}
+
+// ── 我的评论 ──
+async function fetchMyReviews() {
+  reviewLoading.value = true;
+  try {
+    const res = await getMyReviews();
+    myReviews.value = res.data.data;
+  } catch {
+    myReviews.value = [];
+  } finally {
+    reviewLoading.value = false;
+  }
+}
+
+async function handleDeleteMyReview(review: ReviewDTO) {
+  try {
+    await deleteMyReview(review.id);
+    ElMessage.success("评论已删除");
+    myReviews.value = myReviews.value.filter(r => r.id !== review.id);
+  } catch (err: any) {
+    ElMessage.error(err.response?.data?.message || "删除失败");
+  }
+}
+
+// 编辑评论
+const editReviewVisible = ref(false);
+const editReview = ref<ReviewDTO>({ id: 0, movieId: 0, movieTitle: "", rating: 0, content: "", username: "", nickname: "", userId: 0, createTime: "" });
+
+function openEditReview(review: ReviewDTO) {
+  editReview.value = { ...review };
+  editReviewVisible.value = true;
+}
+
+function handleEditSubmitted() {
+  editReviewVisible.value = false;
+  fetchMyReviews();
+}
+
+function formatTime(t: string) {
+  if (!t) return "";
+  return t.substring(0, 10);
 }
 
 function goPay(orderId: number) {
@@ -209,6 +316,12 @@ async function handleRequestRefund(order: OrderDTO) {
 
 function goDetail(orderId: number) {
 	router.push(`/payment/${orderId}`);
+}
+
+function openReviewDialog(order: OrderDTO) {
+	reviewMovieId.value = order.movieId;
+	reviewMovieTitle.value = order.movieTitle;
+	reviewDialogVisible.value = true;
 }
 </script>
 
@@ -358,5 +471,53 @@ function goDetail(orderId: number) {
 	font-size: 13px;
 	color: var(--text-secondary);
 	font-style: italic;
+}
+
+/* ── 我的评论 ── */
+.my-reviews {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+}
+
+.my-reviews .review-card {
+	background: var(--bg-card);
+	border: 1px solid var(--border-color);
+	border-radius: var(--border-radius);
+	padding: 20px;
+}
+
+.my-reviews .review-header {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin-bottom: 12px;
+}
+
+.my-reviews .review-movie {
+	font-size: 14px;
+	font-weight: 500;
+	color: var(--text-primary);
+}
+
+.my-reviews .review-time {
+	margin-left: auto;
+	font-size: 12px;
+	color: var(--text-secondary);
+}
+
+.my-reviews .review-content {
+	font-size: 14px;
+	line-height: 1.6;
+	color: var(--text-regular);
+	margin-bottom: 8px;
+	white-space: pre-wrap;
+}
+
+.my-reviews .review-actions {
+	display: flex;
+	justify-content: flex-end;
+	padding-top: 8px;
+	border-top: 1px solid var(--border-color);
 }
 </style>

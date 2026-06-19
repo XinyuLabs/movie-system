@@ -84,9 +84,9 @@ const router = createRouter({
           component: () => import('@/views/admin/OrderManage.vue'),
         },
         {
-          path: 'users',
-          name: 'UserManage',
-          component: () => import('@/views/admin/UserManage.vue'),
+          path: 'reviews',
+          name: 'ReviewManage',
+          component: () => import('@/views/admin/ReviewManage.vue'),
         },
       ],
     },

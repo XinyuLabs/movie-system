@@ -71,6 +71,9 @@
 					<el-button size="small" @click="goDetail(order.id)">
 						查看详情
 					</el-button>
+					<el-button type="primary" size="small" @click="openReviewDialog(order)">
+						写影评
+					</el-button>
 				</div>
 
 				<div v-if="order.remark" class="order-remark">
@@ -78,6 +81,14 @@
 				</div>
 			</div>
 		</div>
+
+		<!-- 写影评弹窗 -->
+		<ReviewDialog
+			v-model="reviewDialogVisible"
+			:movie-id="reviewMovieId"
+			:movie-title="reviewMovieTitle"
+			@submitted="fetchOrders"
+		/>
 	</div>
 </template>
 
@@ -87,10 +98,16 @@ import { useRouter } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { getMyOrders, cancelOrder, requestRefund } from "@/api/order";
 import type { OrderDTO } from "@/api/order";
+import ReviewDialog from "@/components/ReviewDialog.vue";
 
 const router = useRouter();
 const loading = ref(true);
 const orders = ref<OrderDTO[]>([]);
+
+// 写影评
+const reviewDialogVisible = ref(false);
+const reviewMovieId = ref(0);
+const reviewMovieTitle = ref("");
 
 onMounted(async () => {
 	await fetchOrders();
@@ -148,6 +165,12 @@ async function handleRequestRefund(order: OrderDTO) {
 
 function goDetail(orderId: number) {
 	router.push(`/payment/${orderId}`);
+}
+
+function openReviewDialog(order: OrderDTO) {
+	reviewMovieId.value = order.movieId;
+	reviewMovieTitle.value = order.movieTitle;
+	reviewDialogVisible.value = true;
 }
 </script>
 

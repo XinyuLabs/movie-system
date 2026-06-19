@@ -29,10 +29,10 @@
 					<el-icon><List /></el-icon>
 					<span>订单管理</span>
 				</el-menu-item>
-				<el-menu-item index="/admin/users">
-					<el-icon><User /></el-icon>
-					<span>用户管理</span>
-				</el-menu-item>
+			<el-menu-item index="/admin/reviews">
+				<el-icon><ChatLineSquare /></el-icon>
+				<span>评论管理</span>
+			</el-menu-item>
 			</el-menu>
 			<div class="sidebar-footer">
 				<el-button class="logout-btn" text @click="handleLogout">
@@ -55,7 +55,7 @@ import {
 	HomeFilled,
 	Clock,
 	List,
-	User,
+	ChatLineSquare,
 } from "@element-plus/icons-vue";
 
 const route = useRoute();

@@ -39,10 +39,10 @@
 			<p class="detail-summary">{{ movie.summary }}</p>
 		</div>
 
-		<!-- 评论区（预留） -->
+		<!-- 评论区 -->
 		<div class="detail-section">
 			<h3 class="section-title">用户评论</h3>
-			<p class="text-secondary">暂无评论</p>
+			<ReviewList :movie-id="movieId" />
 		</div>
 	</div>
 
@@ -94,17 +94,19 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from "vue";
+import { ref, computed, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { getMovieById, getMovieShowtimes } from "@/api/movie";
 import type { ShowtimeInfo } from "@/api/movie";
 import type { Movie } from "@/types/movie";
 import type { OrderDTO } from "@/api/order";
 import SeatDialog from "@/components/SeatDialog.vue";
+import ReviewList from "@/components/ReviewList.vue";
 
 const route = useRoute();
 const router = useRouter();
 const movie = ref<Movie | null>(null);
+const movieId = computed(() => Number(route.params.id));
 
 // 场次弹窗
 const showtimeVisible = ref(false);
