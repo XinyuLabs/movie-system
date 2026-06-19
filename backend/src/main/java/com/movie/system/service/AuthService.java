@@ -82,7 +82,7 @@ public class AuthService {
         if (auth == null) return Result.unauthorized("未登录");
         UserPrincipal principal = (UserPrincipal) auth.getPrincipal();
         // 从 DB 查完整信息（前端需要 nickname 等字段）
-        User user = userRepository.findById(principal.id()).orElse(null);
+        User user = userRepository.findById(java.util.Objects.requireNonNull(principal.id())).orElse(null);
         if (user == null) return Result.unauthorized("用户不存在");
         return Result.success(new UserInfo(
                 user.getId(), user.getUsername(), user.getNickname(), user.getRole()));

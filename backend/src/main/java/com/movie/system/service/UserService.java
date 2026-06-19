@@ -9,6 +9,7 @@ import com.movie.system.repository.OrderRepository;
 import com.movie.system.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import java.util.Objects;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -47,6 +48,7 @@ public class UserService {
     /** 管理员重置用户密码为 123456 */
     @Transactional
     public void resetPassword(Long userId) {
+        Objects.requireNonNull(userId, "userId must not be null");
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("用户不存在"));
         user.setPassword(passwordEncoder.encode("123456"));
@@ -58,6 +60,7 @@ public class UserService {
     /** 修改昵称 */
     @Transactional
     public void updateProfile(Long userId, UpdateProfileRequest req) {
+        Objects.requireNonNull(userId, "userId must not be null");
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("用户不存在"));
         user.setNickname(req.nickname);
@@ -67,6 +70,7 @@ public class UserService {
     /** 修改密码 */
     @Transactional
     public void changePassword(Long userId, ChangePasswordRequest req) {
+        Objects.requireNonNull(userId, "userId must not be null");
         if (!req.newPassword.equals(req.confirmPassword)) {
             throw new IllegalArgumentException("两次输入的密码不一致");
         }

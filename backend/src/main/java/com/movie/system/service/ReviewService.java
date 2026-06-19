@@ -152,6 +152,7 @@ public class ReviewService {
      */
     @Transactional
     public void adminDeleteReview(Long reviewId) {
+        Objects.requireNonNull(reviewId, "reviewId must not be null");
         Review review = reviewRepository.findById(reviewId)
                 .orElseThrow(() -> new IllegalArgumentException("评论不存在"));
         reviewRepository.delete(review);
